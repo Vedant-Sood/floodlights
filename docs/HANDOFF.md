@@ -20,3 +20,9 @@ hardware, confirm physical audio output and investigate stale results.
 Keep the freshly measured timing separate from the checked-in sample. Review
 open items in `BLOCKERS.md` before marking any physical acceptance gate passed.
 Wave 2 and Wave 3 remain deferred.
+
+Independent review started at locally green `286a322`. See REVIEWS.md for
+changes since that baseline. Repeat the locked checks above, then run
+`uv run --locked floodlight bench --max-seconds 8 --report reports/local-bench.json`
+on the reference hardware. Inspect stale counts and measure physical alert
+onset separately. Do not infer delivery from desktop dispatch.

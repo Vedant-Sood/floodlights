@@ -22,3 +22,32 @@ def test_cli_entrypoint():
 
 def test_packaged_configuration_matches_example():
     assert load_settings() == load_settings(Path("config/default.yaml"))
+
+
+def test_calibration_cli_preserves_mount_roll(tmp_path):
+    config = tmp_path / "settings.yaml"
+    config.write_text("camera: {roll_deg: 9}", encoding="utf-8")
+    profile = tmp_path / "camera.yaml"
+    args = ["calibrate", "--config", str(config)]
+    runner = CliRunner()
+    assert runner.invoke(app, [*args, "--write-profile", str(profile)]).exit_code == 0
+    assert runner.invoke(app, [*args, "--validate-profile", str(profile)]).exit_code == 0
+
+
+def test_output_test_handles_portaudio_error(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    class DeviceError(Exception):
+        pass
+
+    def fail(*args, **kwargs):
+        raise DeviceError()
+
+    monkeypatch.setitem(
+        sys.modules, "sounddevice", SimpleNamespace(play=fail, PortAudioError=DeviceError)
+    )
+    monkeypatch.setattr("floodlight.cli.protect_offline_process", lambda: None)
+    result = CliRunner().invoke(app, ["output-test"])
+    assert result.exit_code == 1
+    assert "Hazard assistance unavailable" in result.output

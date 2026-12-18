@@ -40,3 +40,11 @@ def test_dead_mic_restart_budget_and_overload():
         if watchdog.overload(t_ms, 100):
             changes.append(watchdog.throttle)
     assert changes == [1, 2, 3]
+
+
+def test_alternating_poor_quality_does_not_reset_outage():
+    camera = SignalHealth(0)
+    camera.observe(0, "camera_dark")
+    camera.observe(500, "camera_blur")
+    camera.observe(1000, "camera_dark")
+    assert camera.issue(1000, "camera_lost", stall_ms=500, quality_ms=1000) == "camera_dark"

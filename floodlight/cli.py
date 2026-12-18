@@ -127,7 +127,7 @@ def doctor(config: Path | None = None, tone: bool = False, probe_camera: bool = 
         if tone:
             device = None if settings.audio.output == "default" else settings.audio.output
             sd.play(stereo(synthesize()["ack"], None), RATE, blocking=True, device=device)
-    except sd.PortAudioError as error:
+    except (sd.PortAudioError, ValueError, OSError) as error:
         typer.echo(f"Audio device discovery or tone failed ({type(error).__name__}).", err=True)
 
 
@@ -151,6 +151,16 @@ def run(
         raise typer.BadParameter("Choose --mic or --audio.")
     settings = _settings(config)
     configure_logging()
+    required = ["detector", "audio"]
+    if settings.hazards.terrain.enabled:
+        required.append("depth")
+    manifest = registry()
+    for name in required:
+        spec = manifest[name]
+        if not verified(spec.path(model_cache()), spec):
+            typer.echo(
+                f"{name} missing or invalid. Run floodlight models pull --id {name}.", err=True
+            )
     mic_name = mic if mic is not None else settings.audio.input
     mic_source: int | str | None = None if mic_name == "default" else mic_name
     if mic_name.isdecimal():
@@ -174,7 +184,12 @@ def run(
         start = monotonic_ms()
         try:
             asyncio.run(pipeline.run(remaining))
+            if pipeline.unavailable and video is None and audio is None:
+                emit(message("fatal"))
+                raise typer.Exit(1)
             return
+        except typer.Exit:
+            raise
         except KeyboardInterrupt:
             return
         except Exception as error:
@@ -237,6 +252,7 @@ def calibrate(
                 camera.height_m,
                 camera.pitch_deg,
                 f"camera:{camera.source}",
+                camera.roll_deg,
             )
             with write_profile.open("x", encoding="utf-8") as target:
                 yaml.safe_dump(asdict(profile), target, sort_keys=False)
@@ -252,19 +268,26 @@ def calibrate(
         raise typer.Exit(2) from error
 
 
+def _play_tone(settings: Settings, lesson: str) -> None:
+    try:
+        import sounddevice as sd
+
+        device = None if settings.audio.output == "default" else settings.audio.output
+        try:
+            sd.play(stereo(synthesize()[lesson], None), RATE, device=device, blocking=True)
+        except sd.PortAudioError as error:
+            raise OSError("Audio device failed.") from error
+    except (RuntimeError, OSError, ImportError, ValueError) as error:
+        typer.echo(message("assistance_unavailable"), err=True)
+        raise typer.Exit(1) from error
+
+
 @app.command("output-test")
 def test_output(config: Path | None = None) -> None:
     """Play a test earcon and ask the listener to confirm they heard it."""
     protect_offline_process()
     settings = _settings(config)
-    try:
-        import sounddevice as sd
-
-        device = None if settings.audio.output == "default" else settings.audio.output
-        sd.play(stereo(synthesize()["ack"], None), RATE, device=device, blocking=True)
-    except (RuntimeError, OSError, ImportError, ValueError) as error:
-        typer.echo(message("assistance_unavailable"), err=True)
-        raise typer.Exit(1) from error
+    _play_tone(settings, "ack")
     typer.echo("The audio driver finished the tone. Confirm you heard it before relying on alerts.")
 
 
@@ -284,19 +307,15 @@ def training(
     if settings.speech.engine != "null":
         try:
             process = DesktopTTS(settings.speech).speak(text)
-            process.wait(timeout=10)
+            if process.wait(timeout=10):
+                typer.echo(message("speech_lost"), err=True)
         except subprocess.TimeoutExpired:
             process.kill()
+            process.wait(timeout=1)
+            typer.echo(message("speech_lost"), err=True)
         except OSError:
             typer.echo(message("speech_lost"), err=True)
-    try:
-        import sounddevice as sd
-
-        device = None if settings.audio.output == "default" else settings.audio.output
-        sd.play(stereo(tones[lesson], None), RATE, device=device, blocking=True)
-    except (RuntimeError, OSError, ImportError, ValueError) as error:
-        typer.echo(message("assistance_unavailable"), err=True)
-        raise typer.Exit(1) from error
+    _play_tone(settings, lesson)
 
 
 def _exercise(

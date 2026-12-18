@@ -3,6 +3,8 @@
 import subprocess
 import sys
 
+from floodlight.io.offline import protect_offline_process
+
 
 def _piper(binary: str, voice: str, text: str) -> None:
     from pathlib import Path
@@ -25,6 +27,7 @@ def _piper(binary: str, voice: str, text: str) -> None:
 
 
 def main() -> None:
+    protect_offline_process()
     rate, engine, binary, voice, text = sys.argv[1:]
     if voice and engine in ("piper", "auto"):
         try:

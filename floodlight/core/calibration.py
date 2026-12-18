@@ -35,6 +35,7 @@ class CameraCalibration:
         height_m: float,
         pitch_deg: float,
         camera_id: str,
+        roll_deg: float = 0,
     ) -> "CameraCalibration":
         """Derive provisional intrinsics from horizontal field of view."""
         focal = width / (2 * tan(radians(hfov_deg / 2)))
@@ -47,7 +48,7 @@ class CameraCalibration:
             height / 2,
             height_m,
             pitch_deg,
-            0,
+            roll_deg,
             "configured horizontal field of view",
             "approximate",
             camera_id,
@@ -122,7 +123,7 @@ def estimate_distance(
         calibration.quality == "calibrated"
         and calibration.flat_ground_confirmed
         and stable
-        and (1 - y2) * calibration.height > 2
+        and full
         and h_px > 2
         and w_px > 2
     ):

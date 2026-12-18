@@ -16,9 +16,9 @@ class SignalHealth:
     def observe(self, t_ms: int, quality: str | None = None) -> None:
         """Record source heartbeat and continuous quality degradation."""
         self.last_ms = t_ms
-        if self.bad_kind != quality:
-            self.bad_kind = quality
+        if (self.bad_kind is None) != (quality is None):
             self.bad_since_ms = t_ms if quality is not None else None
+        self.bad_kind = quality
 
     def issue(self, t_ms: int, lost: str, *, stall_ms: int, quality_ms: int) -> str | None:
         """Return the highest-priority input failure."""

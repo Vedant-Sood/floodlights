@@ -1,6 +1,7 @@
 """Desktop tracking, calibration, and background-motion checks."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 import cv2
@@ -70,7 +71,9 @@ class VisionWorker:
         mount: Mount = Mount(),
         *,
         diagnostics: bool = False,
+        fresh: Callable[[int], bool] | None = None,
     ) -> None:
+        self._fresh = fresh
         self._detector = detector
         self._hazards = hazards
         self._tracker = Tracker()
@@ -85,7 +88,13 @@ class VisionWorker:
         mount = self._mount
         profile = mount.profile
         approximate = CameraCalibration.approximate(
-            width, height, mount.hfov_deg, mount.height_m, mount.pitch_deg, frame.camera_id
+            width,
+            height,
+            mount.hfov_deg,
+            mount.height_m,
+            mount.pitch_deg,
+            frame.camera_id,
+            mount.roll_deg,
         )
         if profile is None:
             return approximate, True
@@ -123,6 +132,8 @@ class VisionWorker:
                 ),
             )
         detections = self._detector(frame)
+        if self._fresh is not None and not self._fresh(frame.t_ms):
+            return [], ()
         tracks = self._tracker.update(detections, frame.t_ms)
         boxes = tuple(d.box_xyxy for d in detections)
         stable = self._motion.stable(frame, boxes) and valid

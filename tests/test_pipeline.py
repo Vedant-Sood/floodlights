@@ -67,3 +67,125 @@ def test_bounded_pipeline_restart_with_explicit_test_adapters():
         assert hazard_processed.is_set()
         assert any(event.text == "Stop. Obstacle." for event in output.events)
         assert pipeline.timings.summary()["counts"]["vision_inference_ms"] == 1
+
+
+def test_stale_output_with_healthy_workers_and_recovery():
+    from collections import deque
+
+    from floodlight.io.trace import Stages
+    from floodlight.workers.watchdog import Watchdog
+
+    now = 2000
+    pipeline = DesktopPipeline(
+        Settings(),
+        Inputs(0, None),
+        Processors(lambda: None, None, lambda: None),
+        TestOutput(),
+        lambda: now,
+    )
+    watchdog = Watchdog(0)
+    watchdog.camera.observe(now)
+    watchdog.microphone.observe(now)
+    hazard = Hazard(HazardKind.OBSTACLE, Severity.CRITICAL, None, None, None, 0.9, "vision", 1, now)
+    pipeline._vision_results.put((Stages(1300, 1300, 1310, 1950), []))
+    pipeline._audio_results.put((Stages(1900, 1900, 1910, 1950), []))
+    pipeline._submit_hazards(deque(), watchdog, now)
+    assert pipeline._arbiter.pop(now) is None
+    assert pipeline._issues(watchdog, now)["Vision model"].message_id == "stale"
+    pipeline._vision_results.put((Stages(1900, 1900, 1910, 1950), [hazard]))
+    pipeline._submit_hazards(deque(), watchdog, now)
+    assert pipeline._arbiter.pop(now) is None
+    assert pipeline._issues(watchdog, now)["Vision model"].message_id == "stale"
+    pipeline._vision_results.put((Stages(1950, 1950, 1960, 1990), []))
+    pipeline._submit_hazards(deque(), watchdog, now)
+    assert not pipeline._issues(watchdog, now)
+    watchdog.camera.observe(2600)
+    watchdog.microphone.observe(2600)
+    assert pipeline._issues(watchdog, 2600)["Vision model"].message_id == "stale"
+
+
+def test_replay_does_not_claim_live_readiness():
+    def camera(stop, replay):
+        yield Frame(monotonic_ms(), np.ones((32, 32, 3), dtype=np.uint8), "replay")
+
+    def audio(stop, replay):
+        yield AudioWindow(monotonic_ms(), np.ones(15360, dtype=np.float32))
+
+    from pathlib import Path
+
+    output = TestOutput()
+    pipeline = DesktopPipeline(
+        Settings(),
+        Inputs(Path("test.avi"), Path("test.wav")),
+        Processors(lambda: lambda _: ([], ()), None, lambda: lambda _: []),
+        output,
+        monotonic_ms,
+        camera,
+        audio,
+    )
+    asyncio.run(pipeline.run(0.25))
+    assert "replay" in output.events[0].text.lower()
+    assert all(e.dedupe_key != "ready" for e in output.events)
+
+
+def test_no_input_never_starts_models():
+    calls = []
+
+    def build():
+        calls.append("loaded")
+        return lambda _: []
+
+    def empty(stop, replay):
+        return ()
+
+    pipeline = DesktopPipeline(
+        Settings(),
+        Inputs(0, None),
+        Processors(build, build, build),
+        TestOutput(),
+        monotonic_ms,
+        empty,
+        empty,
+    )
+    asyncio.run(pipeline.run(0.1))
+    assert not calls
+
+
+def test_late_model_results_cannot_confirm_next_observation():
+    from floodlight.core.hazards.audio import AudioHazards
+    from floodlight.core.hazards.vision import VisionHazards, VisionRules
+    from floodlight.core.types import Detection
+    from floodlight.workers.audio import AudioWorker
+    from floodlight.workers.vision import VisionWorker
+
+    vision = VisionWorker(
+        lambda _: [Detection("chair", 0.9, (0.35, 0.3, 0.65, 0.95))],
+        VisionHazards(VisionRules(), {}),
+        fresh=lambda stamp: stamp > 0,
+    )
+    audio = AudioWorker(
+        lambda *_: [("Siren", 0.9)], AudioHazards(0.35), fresh=lambda stamp: stamp > 0
+    )
+    for stamp in (0, 200, 400):
+        alerts, _ = vision.process(Frame(stamp, np.ones((64, 64, 3), dtype=np.uint8), "test"))
+        assert bool(alerts) == (stamp == 400)
+        assert bool(audio.process(AudioWindow(stamp, np.ones(15360, dtype=np.float32)))) == (
+            stamp == 400
+        )
+
+
+def test_replay_stall_does_not_blame_live_devices():
+    from pathlib import Path
+
+    from floodlight.workers.watchdog import Watchdog
+
+    pipeline = DesktopPipeline(
+        Settings(),
+        Inputs(Path("video.avi"), Path("audio.wav")),
+        Processors(lambda: None, None, lambda: None),
+        TestOutput(),
+        monotonic_ms,
+    )
+    issues = pipeline._issues(Watchdog(0), 2000)
+    assert issues["camera"].message_id == "video_replay_lost"
+    assert issues["microphone"].message_id == "audio_replay_lost"

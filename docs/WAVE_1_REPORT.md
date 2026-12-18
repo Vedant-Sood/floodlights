@@ -52,8 +52,9 @@ Python 3.12.14. The final runs included Ruff, mypy and 39 passing tests. The
 Linux/Windows GitHub Actions matrix passed on Python 3.11 and 3.12.
 [Verified CI run](https://github.com/Vedant-Sood/floodlights/actions/runs/50270461084). Physical device tests remain open.
 
-The generated replay measured the source tree in GitHub commit
-`68bd5cc60c2d88717a7aaa5e475f55622291dc51a3e259d47bd2f130c41c004a` on
+The original generated replay recorded revision
+`843779af7120812baa4f19449857dccae86202d368da63dee0d52e9dda04a4fa`
+(see the provenance limitation in [review](REVIEWS.md)) on
 the managed Linux CPU environment with ONNX Runtime
 1.32.0, the CPU provider, and speech disabled. The benchmark took 7.467 s.
 Inference-only measurements in milliseconds were:
@@ -102,3 +103,39 @@ recall, false alerts and the calibration procedure. Reassess runtime and model
 selection on the reference hardware before enabling further capabilities.
 See [capability evidence](CAPABILITIES.md), [review](REVIEWS.md), and
 [handoff](HANDOFF.md).
+
+## Independent review rerun
+
+The original 39 tests passed on Linux with Python 3.11.18 and 3.12.14.
+The review used the working tree based on `286a322`. See [review](REVIEWS.md)
+for the fixes. The following Tier B timings preceded the final replay wording
+and speech cleanup changes. They use the same generated media hashes and
+configuration hash as the historical benchmark, with speech disabled and
+ONNX Runtime 1.32.0 on CPU, Linux x86-64, Python 3.12.14, three reported CPUs.
+The three installed models passed `floodlight models verify`.
+
+The 8-second budget benchmark ran for 7.514 seconds. The generated replay
+issued the expected darkness warning, reported overload and rejected three
+late or reordered depth results. Inference durations are in milliseconds.
+
+| Stage | Samples | p50 | p95 | p99 | Maximum |
+|---|---:|---:|---:|---:|---:|
+| Vision | 48 | 106 | 248 | 300 | 300 |
+| Relative depth | 11 | 430 | 1192 | 1192 | 1192 |
+| Audio classification | 8 | 15 | 51 | 51 | 51 |
+
+Vision capture-to-result p95 was 304 ms. The earlier 90 ms vision inference
+p95 was not reproduced. The two runs had different execution conditions.
+The 15-second soak budget took 17.445 seconds including shutdown, with two
+cycles, one Python thread and eight open descriptors at the end. It rejected
+one late or reordered vision result and one depth result. Startup load and
+queue drops remain concerns. No long-term stability claim follows.
+
+The generated scenario has zero labelled field events. Audio timestamps refer
+to window end. A window spans 960 ms with a 480 ms hop, and confirmation can
+require subsequent windows. No event-to-sound timing was measured. PortAudio
+was unavailable. Tier C remains NOT EVALUATED.
+
+Final `uv run --locked nox -s check` passed Ruff, formatting, mypy and
+54 tests on both local Python versions. The final 8-second demo with speech
+disabled exited normally after 7.566 seconds and issued the darkness warning.

@@ -26,3 +26,14 @@ Tier C is not evaluated.
 | CPU budgets and short soak | IN_PROGRESS | `exercise.py`, `reports/bench.json`, `reports/soak.json` | Generated workloads only. No independently labeled recall, acoustic latency or extended runtime validation. |
 | Accessibility and training | IN_PROGRESS | Keyboard-accessible CLI, local output test, named offline earcon lessons | Interactive repeat, cancel, status and screen-reader verification remain open. |
 | Navigation, voice, enrollment, OCR | NOT_STARTED | Future Wave 2 | Deferred by scope. No production stubs are invoked. |
+
+### Independent review evidence
+
+Tier A on Linux Python 3.11 and 3.12 adds `tests/test_pipeline.py` for stale
+outputs, late history updates, empty input and replay status. The alert tests
+inject device and TTS errors. The bootstrap tests exercise profile round trips
+and output-test errors. Hazard scenarios cover configured horn thresholds,
+current sound evidence, clipped boxes and enabled signal diagnostics.
+These are VERIFIED_SYNTHETIC. See [review](REVIEWS.md) and the
+[generated rerun](WAVE_1_REPORT.md). Live output, timing and accessibility
+statuses remain unchanged. Earlier hosted CI evidence applies to the baseline.

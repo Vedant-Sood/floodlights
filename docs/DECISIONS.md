@@ -8,3 +8,5 @@
 - D-006. Keep real-world verification and performance gates open until audio hardware, the reference laptop, and labeled clips are available.
 - D-007. Follow the amended Wave 1 safety spec. Retain signal colors only in opt-in diagnostics, require directional evidence for association, and expire observations before dispatch.
 - D-008. Switch from the initial 640-square YOLOX INT8 to YOLOX Nano FP32 after measuring model inference; keep the selected operating point provisional.
+- D-009. Start each model on first input and take the latest sample again after loading. A missing sensor should never leave an unused ONNX session initializing at shutdown.
+- D-010. Use capture age for output health and gate state updates after inference. A responsive worker may return only expired samples.

@@ -181,3 +181,42 @@ def test_transient_horn_has_no_bearing_and_no_vehicle_assignment():
         [("Vehicle horn, car horn, honking", 0.89), ("Wind", 0.99), ("Speech", 0.7)], pcm, 960
     )
     assert [(alert.kind, alert.bearing_deg) for alert in alerts] == [(HazardKind.HORN, None)]
+
+
+def test_current_audio_evidence_required_even_at_threshold_extremes():
+    pcm = np.ones(15360, dtype=np.float32) / 10
+    engine = AudioHazards(0.95)
+    assert not engine.evaluate([("Honk", 0.85)], pcm, 0)
+    assert engine.evaluate([("Honk", 0.96)], pcm, 480)[0].kind == HazardKind.HORN
+    engine = AudioHazards(0)
+    assert not engine.evaluate([], pcm, 0)
+    assert not engine.evaluate([], pcm, 480)
+    engine = AudioHazards(0.35)
+    assert not engine.evaluate([("Siren", 0.8)], pcm, 0)
+    assert not engine.evaluate([("Siren", 0.8)], pcm, 0)
+    assert engine.evaluate([("Siren", 0.8)], pcm, 480)
+    assert not engine.evaluate([], pcm, 960)
+
+
+def test_clipped_detection_does_not_support_metric_ground_estimate():
+    profile = replace(
+        CameraCalibration.approximate(640, 360, 70, 1.2, 20, "test"),
+        quality="calibrated",
+        flat_ground_confirmed=True,
+    )
+    estimate = estimate_distance((0, 0.3, 0.6, 0.9), profile, (1, 2), 100, stable=True)
+    assert not estimate.valid
+
+
+def test_signal_diagnostics_never_announce_color(caplog):
+    import logging
+
+    image = np.full((60, 80, 3), [0, 255, 0], dtype=np.uint8)
+    boxes = [[(0.3, 0.1, 0.7, 0.97)]] * 4
+    worker = VisionWorker(
+        VisionSequence("traffic light", boxes), VisionHazards(VisionRules(), {}), diagnostics=True
+    )
+    with caplog.at_level(logging.INFO, logger="floodlight.vision"):
+        for i in range(4):
+            assert not worker.process(Frame(i * 100, image, "test"))[0]
+    assert "color candidate: green" in caplog.text

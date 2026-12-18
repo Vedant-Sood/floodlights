@@ -26,3 +26,43 @@
   negotiates Git's object format, and checks the fetched event ref against
   the expected commit before running tests. All four Ubuntu/Windows and
   Python 3.11/3.12 jobs passed after this change.
+
+## Independent Wave 1 pass
+
+Reviewed main at `286a3228b2bc67f03795db6afe29f8a2614a5650bbeb00ab60c02b4b6aebab99`.
+Both supported Python versions passed the original 39 tests locally on Linux.
+Checked the CLI and workers, adapters, default configuration, manifest, locked
+installation, CI definition, existing reports, documentation and tests.
+
+- Expired input is discarded before inference. Late model outputs cannot
+  update the vision tracker, terrain persistence or sound history. Mismatched
+  capture stamps are rejected before arbitration. Watchdog freshness uses
+  capture age even when the worker responds. A fresh empty result can restore
+  processing. It makes no claim about the path.
+- File and mixed replays identify recorded alerts. Replay stalls no longer
+  describe hardware failure. Poor image quality cannot reset its outage
+  timer by alternating darkness and blur. Readiness waits for all enabled
+  models and is suppressed during replay or impairment.
+- Current sound evidence is required even for two-of-three confirmation.
+  A stricter configured threshold also applies to transient horns. Monophonic
+  audio stays independent. Opt-in traffic colors stay in diagnostics.
+- Profile creation preserves roll. Clipped boxes cannot support calibrated
+  ground estimates. Ground-only estimates without object-size evidence stay
+  out of speech. Ground contact remains an assumption. Relative terrain
+  cannot determine metric distance.
+- Missing PortAudio exposed concurrent import failure and an unnecessary
+  model startup during sensor loss that outlasted shutdown. Model workers now
+  wait for input. Initial loading can still drop samples. The no-device run
+  reported both sensor failures and unavailable assistance and exited 1.
+  Synthetic device removal tests exercise cleanup and retry. Speech failures
+  no longer disable earcons. Earcon timing records software stream startup.
+- Compared packaged AudioSet indices against the upstream YAMNet class map.
+  The three pinned HTTPS models passed size and digest checks. The third-party
+  inventory contained the checked locked distribution hashes. The Python
+  offline guard also runs in the speech child. Native egress, optional Piper
+  assets, build isolation dependencies, mutable CI action tags, accelerator
+  installs and the Windows shim's license still need separate review.
+
+The existing benchmark and soak JSON both identify revision `843779a`,
+which is absent from the current main history. Attribution to `68bd5cc`
+cannot be established from those files. Keep them as historical evidence.

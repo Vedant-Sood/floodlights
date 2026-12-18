@@ -15,6 +15,7 @@ from floodlight.config import Audio, Speech
 from floodlight.core.types import Announcement, Severity
 from floodlight.io.earcons import RATE, stereo, synthesize
 from floodlight.io.haptics import HapticsOut, LoggingHaptics
+from floodlight.io.replay import monotonic_ms
 from floodlight.messages import message
 
 if TYPE_CHECKING:
@@ -102,10 +103,15 @@ class AudioOut:
     def _close_earcon(self) -> None:
         stream, self._stream = self._stream, None
         if stream is not None:
+            import sounddevice as sd
+
             try:
-                stream.abort()
-            finally:
-                stream.close()
+                try:
+                    stream.abort()
+                finally:
+                    stream.close()
+            except (sd.PortAudioError, RuntimeError, OSError) as error:
+                self._report_failure(error)
 
     def stop(self) -> None:
         """Cancel active playback without waiting on the speech engine."""
@@ -114,11 +120,18 @@ class AudioOut:
                 self._speech.kill()
                 self._retired.append(self._speech)
             self._speech = None
-        try:
-            self._close_earcon()
-        except (RuntimeError, OSError) as error:
-            self._report_failure(error)
+        self._close_earcon()
         self._notice = None
+
+    def close(self) -> None:
+        """Reap cancelled speech on shutdown, outside the preemption path."""
+        self.stop()
+        for process in self._retired:
+            try:
+                process.wait(timeout=0.25)
+            except subprocess.TimeoutExpired:
+                logging.getLogger("floodlight.output").warning("Speech child did not exit.")
+        self._retired.clear()
 
     def start(self, notice: Announcement, t_ms: int) -> None:
         """Interrupt active playback, start the earcon, and queue speech."""
@@ -139,7 +152,7 @@ class AudioOut:
 
     def _start_earcon(self, notice: Announcement) -> None:
         try:
-            import sounddevice as sd
+            from sounddevice import CallbackStop, OutputStream, PortAudioError
         except (OSError, ImportError) as error:
             self._report_failure(error)
             return
@@ -158,10 +171,10 @@ class AudioOut:
                 outdata.fill(0)
                 outdata[: len(chunk)] = chunk
                 if len(chunk) < frames or index + frames >= len(tone):
-                    raise sd.CallbackStop
+                    raise CallbackStop
 
             try:
-                self._stream = sd.OutputStream(
+                self._stream = OutputStream(
                     samplerate=RATE,
                     channels=2,
                     dtype="float32",
@@ -170,11 +183,11 @@ class AudioOut:
                     callback=callback,
                 )
                 self._stream.start()
-                self.earcon_started_ms = self._started_ms
+                self.earcon_started_ms = monotonic_ms()
                 self._output_failed = False
                 self._earcon_attempts = 0
                 self._unavailable_reported = False
-            except (sd.PortAudioError, OSError) as error:
+            except (PortAudioError, OSError, ValueError) as error:
                 self._report_failure(error)
                 self._close_earcon()
 
@@ -182,15 +195,23 @@ class AudioOut:
         if self._notice is not None:
             try:
                 self._speech = self._tts.speak(self._notice.text)
-            except OSError as error:
-                self._report_failure(error)
+            except OSError:
+                self._speech_failure()
             if self._speech is None:
                 self._notice = None
                 if self._output_failed:
                     self._report_unavailable()
 
+    def _speech_failure(self) -> None:
+        if not self._speech_failed:
+            self._emit(message("speech_lost"))
+        self._speech_failed = True
+        if self._output_failed:
+            self._report_unavailable()
+
     def _report_unavailable(self) -> None:
         if not self._unavailable_reported:
+            logging.getLogger("floodlight.output").error(message("assistance_unavailable"))
             self._emit(message("assistance_unavailable"))
             self._unavailable_reported = True
 
@@ -200,15 +221,34 @@ class AudioOut:
         if self._notice is None:
             return
         if t_ms - self._started_ms > 10000:
-            self.stop()
+            if self._stream is None:
+                self._speech_failure()
+                self.stop()
+                return
             self._report_failure(TimeoutError())
-        elif self._stream is not None and not self._stream.active:
             self._close_earcon()
-            self._start_speech()
-        elif self._speech is not None and self._speech.poll() is not None:
-            if self._speech.returncode and not self._speech_failed:
-                self._emit(message("speech_lost"))
-                self._speech_failed = True
-            if self._speech.returncode and self._output_failed:
+            if isinstance(self._tts, NullTTS) or self._speech_failed:
                 self._report_unavailable()
+            self._notice = None
+        elif self._stream is not None:
+            import sounddevice as sd
+
+            try:
+                if self._stream.active:
+                    return
+            except (sd.PortAudioError, OSError, RuntimeError) as error:
+                self._report_failure(error)
+            self._close_earcon()
+            if t_ms < self._notice.expires_ms:
+                self._start_speech()
+            else:
+                self._notice = None
+                if self._output_failed and (isinstance(self._tts, NullTTS) or self._speech_failed):
+                    self._report_unavailable()
+        elif self._speech is not None and self._speech.poll() is not None:
+            if self._speech.returncode:
+                self._speech_failure()
+            else:
+                self._speech_failed = False
+                self._unavailable_reported = False
             self.stop()

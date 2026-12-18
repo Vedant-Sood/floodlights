@@ -112,3 +112,98 @@ def test_obsolete_health_notice_is_removed_without_discarding_hazards():
     arbiter.cancel("health:camera")
     assert arbiter.pop(15).dedupe_key == "vehicle"
     assert arbiter.pop(15) is None
+
+
+def test_device_removal_does_not_crash_dispatch_and_retries(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from floodlight.config import Audio
+    from floodlight.io.audio_out import AudioOut, NullTTS
+
+    class Removed(Exception):
+        pass
+
+    class Stream:
+        def __init__(self, **kwargs):
+            self.closed = False
+
+        def start(self):
+            pass
+
+        @property
+        def active(self):
+            raise Removed()
+
+        def abort(self):
+            raise Removed()
+
+        def close(self):
+            self.closed = True
+
+    monkeypatch.setitem(
+        sys.modules,
+        "sounddevice",
+        SimpleNamespace(PortAudioError=Removed, OutputStream=Stream, CallbackStop=Exception),
+    )
+    events = []
+    output = AudioOut(Audio(), NullTTS(), events.append)
+    alert = Announcement("Horn.", Severity.WARNING, None, "warning", "horn", False, 9000)
+    output.start(alert, 0)
+    stream = output._stream
+    output.tick(10)
+    assert stream.closed
+    assert output.unavailable
+    output.start(alert, 5100)
+    assert not output.unavailable
+    output.stop()
+
+
+def test_speech_start_error_does_not_disable_earcons(monkeypatch):
+    from floodlight.config import Audio
+    from floodlight.io.audio_out import AudioOut
+
+    class Broken:
+        def speak(self, text):
+            raise OSError()
+
+    events = []
+    output = AudioOut(Audio(), Broken(), events.append)
+    output.start(notice(Severity.INFO), 0)
+    assert any("Speech output unavailable" in text for text in events)
+    tones = []
+    monkeypatch.setattr(output, "_start_earcon", tones.append)
+    alert = Announcement("Horn.", Severity.WARNING, None, "warning", "horn", False, 9000)
+    output.start(alert, 100)
+    assert tones == [alert]
+
+
+def test_incomplete_sounddevice_import_falls_back_to_text(monkeypatch):
+    import sys
+    from types import ModuleType
+
+    from floodlight.config import Audio
+    from floodlight.io.audio_out import AudioOut, NullTTS
+
+    monkeypatch.setitem(sys.modules, "sounddevice", ModuleType("sounddevice"))
+    events = []
+    output = AudioOut(Audio(), NullTTS(), events.append)
+    output.start(Announcement("Horn.", Severity.WARNING, None, "warning", "horn", False, 9000), 0)
+    assert "Horn." in events
+    assert output.unavailable
+
+
+def test_shutdown_reaps_speech():
+    from unittest.mock import Mock
+
+    from floodlight.config import Audio
+    from floodlight.io.audio_out import AudioOut
+
+    tts = Mock()
+    process = tts.speak.return_value
+    process.poll.return_value = None
+    output = AudioOut(Audio(), tts, lambda _: None)
+    output.start(notice(Severity.INFO), 0)
+    output.close()
+    process.kill.assert_called_once()
+    process.wait.assert_called_once_with(timeout=0.25)

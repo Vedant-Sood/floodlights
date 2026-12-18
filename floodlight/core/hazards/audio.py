@@ -36,6 +36,8 @@ class AudioHazards:
         self, labels: Sequence[tuple[str, float]], pcm: NDArray[np.float32], t_ms: int
     ) -> list[Hazard]:
         """Classify sustained audio cues, using no bearing for mono microphones."""
+        if self._windows and t_ms <= self._windows[-1][0]:
+            return []
         if self._windows and t_ms - self._windows[-1][0] > 1000:
             self._windows.clear()
         scores: dict[HazardKind, float] = {}
@@ -50,7 +52,10 @@ class AudioHazards:
         recent = list(self._windows)[-3:]
         hazards = []
         for kind, _ in _GROUPS:
-            hits = [scores.get(kind, 0.0) for _, scores, _ in recent]
+            # Never re-stamp a past event as evidence in the current window.
+            if scores.get(kind, 0.0) <= 0 or scores[kind] < self._threshold:
+                continue
+            hits = [window[kind] for _, window, _ in recent if window.get(kind, 0) > 0]
             qualifying = [score for score in hits if score >= self._threshold]
             strong_transient = kind == HazardKind.HORN and hits[-1] >= 0.8
             if len(qualifying) < 2 and not strong_transient:

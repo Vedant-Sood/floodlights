@@ -21,5 +21,5 @@ class Freshness:
 
     def stale(self, now_ms: int, start_ms: int) -> bool:
         """Report loss of decision-worthy output."""
-        previous = start_ms if self.last_fresh_ms is None else self.last_fresh_ms
+        previous = start_ms if self.last_capture_ms is None else self.last_capture_ms
         return now_ms - previous > self.max_age_ms

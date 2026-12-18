@@ -34,7 +34,7 @@ from floodlight.io.audio_out import Playback
 from floodlight.io.audio_source import microphone, wav
 from floodlight.io.buffer import LatestBuffer
 from floodlight.io.frame_source import frames
-from floodlight.io.replay import ReplayClock
+from floodlight.io.replay import ReplayClock, Timestamped, monotonic_ms
 from floodlight.io.trace import Stages, Timings
 from floodlight.messages import messages
 from floodlight.models.adapters.audio_cls import YamNet
@@ -47,7 +47,7 @@ from floodlight.workers.audio import AudioWorker
 from floodlight.workers.vision import Mount, VisionWorker
 from floodlight.workers.watchdog import RestartBudget, Watchdog, worker_issue
 
-T = TypeVar("T")
+T = TypeVar("T", bound=Timestamped)
 VisionResult = tuple[list[Hazard], tuple[Box, ...]]
 
 
@@ -114,7 +114,7 @@ class Processors:
     audio: Callable[[], Callable[[AudioWindow], list[Hazard]]]
 
 
-def model_processors(settings: Settings, cache: Path) -> Processors:
+def model_processors(settings: Settings, cache: Path, clock: Clock = monotonic_ms) -> Processors:
     """Build lazy per-thread constructors for verified local ONNX artifacts."""
     manifest = registry()
 
@@ -155,7 +155,11 @@ def model_processors(settings: Settings, cache: Path) -> Processors:
         profile = read_profile(camera.calibration_profile) if camera.calibration_profile else None
         mount = Mount(camera.hfov_deg, camera.height_m, camera.pitch_deg, camera.roll_deg, profile)
         return VisionWorker(
-            detector, VisionHazards(rules, heights), mount, diagnostics=hazards.signal_diagnostics
+            detector,
+            VisionHazards(rules, heights),
+            mount,
+            diagnostics=hazards.signal_diagnostics,
+            fresh=lambda stamp: 0 <= clock() - stamp <= settings.runtime.vision_max_age_ms,
         ).process
 
     def depth() -> Callable[[Frame, tuple[Box, ...]], list[Hazard]]:
@@ -173,7 +177,10 @@ def model_processors(settings: Settings, cache: Path) -> Processors:
         engine = TerrainHazards(rules)
 
         def estimate(frame: Frame, boxes: tuple[Box, ...]) -> list[Hazard]:
-            return engine.evaluate(model(frame), boxes, frame.t_ms)
+            depth = model(frame)
+            if not 0 <= clock() - frame.t_ms <= settings.runtime.depth_max_age_ms:
+                return []
+            return engine.evaluate(depth, boxes, frame.t_ms)
 
         return estimate
 
@@ -182,7 +189,11 @@ def model_processors(settings: Settings, cache: Path) -> Processors:
             session("audio", settings.runtime.auxiliary_threads), labels("audioset.yaml")
         )
         engine = AudioHazards(settings.hazards.audio_threshold, settings.audio.indoors)
-        return AudioWorker(classifier, engine).process
+        return AudioWorker(
+            classifier,
+            engine,
+            fresh=lambda stamp: 0 <= clock() - stamp <= settings.runtime.audio_max_age_ms,
+        ).process
 
     return Processors(vision, depth if settings.hazards.terrain.enabled else None, audio)
 
@@ -217,6 +228,9 @@ class DesktopPipeline:
         self._output = playback
         self._clock = clock
         self._demonstration = demonstration
+        self._replay = (
+            demonstration or isinstance(inputs.video, Path) or isinstance(inputs.audio, Path)
+        )
         self._capture_frames = capture_frames or self._frames
         self._capture_audio = capture_audio or self._audio_windows
         self._text = messages()
@@ -250,8 +264,16 @@ class DesktopPipeline:
         self._depth = _Job[Frame]("Depth model", self._stop, clock, limit)
         self._sound = _Job[AudioWindow]("Audio model", self._stop, clock, limit)
         self._throttle = 0
-        self._vision_processed = False
-        self._audio_processed = False
+
+    @property
+    def unavailable(self) -> bool:
+        """Report known loss of all sensing paths or alert output."""
+        vision_lost = self._camera.status.fault or (
+            self._vision.status.fault
+            and (self._processors.depth is None or self._depth.status.fault or self._throttle >= 3)
+        )
+        sound_lost = self._mic.status.fault or self._sound.status.fault
+        return (vision_lost and sound_lost) or bool(getattr(self._output, "unavailable", False))
 
     def _frames(self, stop: Event, replay: ReplayClock) -> Iterator[Frame]:
         return frames(self._inputs.video, self._settings.camera, self._clock, stop, replay)
@@ -314,17 +336,27 @@ class DesktopPipeline:
             if self._sound.inbox.put((self._clock(), window)):
                 self.timings.count("audio_queue_overflow")
 
-    def _infer(self, job: _Job[T], build: Callable[[], Callable[[int, T], None]]) -> None:
-        job.mark(self._clock())
-        process = build()
-        job.mark()
+    def _infer(
+        self, modality: str, job: _Job[T], build: Callable[[], Callable[[int, T], None]]
+    ) -> None:
+        process = None
+        gate = Freshness(self._freshness[modality].max_age_ms)
         while not self._stop.is_set():
             item = job.inbox.take_latest()
             if item is None:
                 self._stop.wait(0.008)
                 continue
             job.mark(self._clock())
-            process(*item)
+            if process is None:
+                process = build()
+                if self._stop.is_set():
+                    return
+                # Model loading can outlast the sample that triggered it.
+                item = job.inbox.take_latest() or item
+            if gate.accept(item[1].t_ms, self._clock()):
+                process(*item)
+            else:
+                self.timings.count(f"{modality}_expired_or_reordered_input")
             job.mark()
 
     def _build_vision(self) -> Callable[[int, Frame], None]:
@@ -350,8 +382,16 @@ class DesktopPipeline:
         def consume(queued: int, frame: Frame) -> None:
             nonlocal last
             last = self._vision_boxes.take_latest() or last
-            boxes = last[1] if last and abs(last[0] - frame.t_ms) <= 250 else ()
             began = self._clock()
+            boxes = (
+                last[1]
+                if (
+                    last
+                    and abs(last[0] - frame.t_ms) <= 250
+                    and 0 <= began - last[0] <= self._settings.runtime.vision_max_age_ms
+                )
+                else ()
+            )
             hazards = process(frame, boxes)
             stage = Stages(frame.t_ms, queued, began, self._clock())
             self.timings.stages("depth", stage)
@@ -397,6 +437,8 @@ class DesktopPipeline:
             if watchdog.camera.bad_kind == "camera_frozen":
                 issue = "camera_frozen"
             if issue:
+                if issue == "camera_lost" and isinstance(self._inputs.video, Path):
+                    issue = "video_replay_lost"
                 issues["camera"] = HealthEvent("camera", issue)
         if not microphone.ended:
             issue = (
@@ -410,13 +452,31 @@ class DesktopPipeline:
                 )
             )
             if issue:
+                if isinstance(self._inputs.audio, Path):
+                    issue = "audio_replay_lost"
                 issues["microphone"] = HealthEvent("microphone", issue)
-        for job in (self._vision, self._depth, self._sound):
+        for modality, job, source, signal in (
+            ("vision", self._vision, camera, watchdog.camera),
+            ("depth", self._depth, camera, watchdog.camera),
+            ("audio", self._sound, microphone, watchdog.microphone),
+        ):
+            if modality == "depth" and (self._processors.depth is None or self._throttle >= 3):
+                continue
             status = job.status
             if status.fault:
                 issues[job.name] = worker_issue(job.name, "model_lost")
             elif status.due_since is not None and t_ms - status.due_since > 500:
                 issues[job.name] = worker_issue(job.name, "worker_stall")
+            elif (
+                not source.ended
+                and signal.last_ms is not None
+                and not source.fault
+                and signal.bad_kind != "camera_frozen"
+                and self._freshness[modality].stale(
+                    t_ms, signal.start_ms + (960 if modality == "audio" else 0)
+                )
+            ):
+                issues[job.name] = worker_issue(job.name, "stale")
         if self._throttle >= 3 and self._processors.depth is not None:
             issues["throttle"] = HealthEvent("throttle", "terrain_disabled")
         return issues
@@ -435,7 +495,9 @@ class DesktopPipeline:
                 hazard.t_ms,
             )
 
-        while recent_audio and t_ms - recent_audio[0].t_ms > 750:
+        while recent_audio and t_ms - recent_audio[0].t_ms > min(
+            750, self._freshness["audio"].max_age_ms
+        ):
             recent_audio.popleft()
         for modality, jobs in (
             ("audio", self._audio_results),
@@ -445,14 +507,14 @@ class DesktopPipeline:
             for stamps, hazards in jobs.drain():
                 if modality == "vision":
                     watchdog.report_latency(t_ms, stamps.completed_ms - stamps.started_ms)
+                if any(h.t_ms != stamps.capture_ms for h in hazards):
+                    self.timings.count(f"{modality}_timestamp_mismatch")
+                    continue
                 if not self._freshness[modality].accept(stamps.capture_ms, t_ms):
                     self.timings.count(f"{modality}_stale_or_reordered")
                     continue
                 if modality == "audio":
-                    self._audio_processed = True
                     recent_audio.extend(hazards)
-                elif modality == "vision":
-                    self._vision_processed = True
                 for hazard in hazards:
                     # Wave 1 audio is mono and cannot support directional association.
                     if modality == "vision":
@@ -467,7 +529,13 @@ class DesktopPipeline:
         replay = ReplayClock(started, self._clock)
         watchdog = Watchdog(started)
         start_notice = Announcement(
-            (self._text["demo_inactive"] + " " if self._demonstration else "")
+            (
+                self._text["demo_inactive"] + " "
+                if self._demonstration
+                else self._text["replay"] + " "
+                if self._replay
+                else ""
+            )
             + self._text["safety"],
             Severity.INFO,
             None,
@@ -479,10 +547,10 @@ class DesktopPipeline:
         self._output.start(start_notice, started)
         self._camera.launch(lambda: self._capture_camera(replay))
         self._mic.launch(lambda: self._capture_microphone(replay))
-        self._vision.launch(lambda: self._infer(self._vision, self._build_vision))
-        self._sound.launch(lambda: self._infer(self._sound, self._build_sound))
+        self._vision.launch(lambda: self._infer("vision", self._vision, self._build_vision))
+        self._sound.launch(lambda: self._infer("audio", self._sound, self._build_sound))
         if self._processors.depth is not None:
-            self._depth.launch(lambda: self._infer(self._depth, self._build_depth))
+            self._depth.launch(lambda: self._infer("depth", self._depth, self._build_depth))
         recent_audio: deque[Hazard] = deque(maxlen=100)
         drained_at: int | None = None
         health_due = started
@@ -495,15 +563,32 @@ class DesktopPipeline:
                     watchdog.camera.observe(stamp, state)
                 for stamp, state in self._mic_health.drain():
                     watchdog.microphone.observe(stamp, state)
-                self._submit_hazards(recent_audio, watchdog, now)
+                self._submit_hazards(recent_audio, watchdog, self._clock())
+                now = self._clock()
                 if now >= health_due:
                     health_due = now + 100
                     issues = self._issues(watchdog, now)
+                    live = (
+                        not self._replay
+                        and not self._camera.status.ended
+                        and not self._mic.status.ended
+                        and not getattr(self._output, "unavailable", False)
+                        and watchdog.camera.bad_kind is None
+                        and watchdog.microphone.bad_kind is None
+                    )
+                    was_ready = ready
+                    if not live or issues:
+                        self._arbiter.cancel("ready")
+                        self._arbiter.cancel("health:resumed")
                     if (
                         not ready
-                        and not getattr(self._output, "unavailable", False)
+                        and live
                         and not issues
-                        and (self._vision_processed and self._audio_processed)
+                        and all(
+                            gate.last_capture_ms is not None
+                            for name, gate in self._freshness.items()
+                            if name != "depth" or self._processors.depth is not None
+                        )
                         and watchdog.microphone.last_ms is not None
                     ):
                         ready = True
@@ -524,17 +609,14 @@ class DesktopPipeline:
                         self._arbiter.cancel(f"health:{cleared}")
                     previous_issues = active
                     for event in self._health.evaluate(issues, now):
-                        if event.message_id == "resumed" and (
-                            self._camera.status.ended
-                            or self._mic.status.ended
-                            or getattr(self._output, "unavailable", False)
-                        ):
+                        if event.message_id == "resumed" and (not live or not was_ready):
                             continue
                         self._notice(event, now)
                     if watchdog.overload(now, 100):
                         self._throttle = watchdog.throttle
                         if self._throttle == 1:
                             self._notice(HealthEvent("overload", "overload"), now)
+                now = self._clock()
                 selected = self._arbiter.pop(now, self._output.severity)
                 if selected is not None:
                     self._output.start(selected, now)
@@ -542,10 +624,11 @@ class DesktopPipeline:
                         self.timings.record(
                             "capture_to_desktop_dispatch_ms", now - selected.capture_ms
                         )
-                        if getattr(self._output, "earcon_started_ms", None) is not None:
+                        stream_start = getattr(self._output, "earcon_started_ms", None)
+                        if stream_start is not None:
                             self.timings.record(
                                 "capture_to_earcon_stream_start_ms",
-                                self._clock() - selected.capture_ms,
+                                stream_start - selected.capture_ms,
                             )
                 if self._camera.status.ended and self._mic.status.ended:
                     drained_at = now if drained_at is None else drained_at
@@ -554,7 +637,7 @@ class DesktopPipeline:
                 await asyncio.sleep(0.008)
         finally:
             self._stop.set()
-            self._output.stop()
+            getattr(self._output, "close", self._output.stop)()
             deadline = time.monotonic() + 3
             for job in (self._vision, self._sound, self._depth, self._camera, self._mic):
                 if job.thread is not None:

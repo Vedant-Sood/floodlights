@@ -178,6 +178,7 @@ class VisionHazards:
             frame.t_ms,
             metric_distance=(
                 estimate.quality == "calibrated"
+                and self._heights.get(track.label) is not None
                 and estimate.upper_m is not None
                 and estimate.lower_m is not None
                 and estimate.upper_m - estimate.lower_m < 1
