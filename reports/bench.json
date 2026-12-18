@@ -1,0 +1,137 @@
+{
+  "tier": "B: real models, generated inputs",
+  "duration_ms": 7467,
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "logical_cpus_reported": 3,
+  "git": {
+    "revision": "843779af7120812baa4f19449857dccae86202d368da63dee0d52e9dda04a4fa",
+    "working_tree_dirty": false
+  },
+  "config_sha256": "3cf5b2d7d5e63b1047c8db5dd1cf6a5ecc077fb469dea175b7dcf4202c22e096",
+  "dataset": {
+    "version": "synthetic-offline-replay-v1",
+    "video_sha256": "886eae372d888ff3ceaa72c5b334220b8c42f892b83fd901cf8ba53f907d2d81",
+    "audio_sha256": "636677d78e769df41319d7fa5dada2a7f0aa355f3e4f89deb0c504b1603c9747",
+    "labelled_field_events": 0
+  },
+  "available_providers": [
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "requested_providers": [
+    "CUDAExecutionProvider",
+    "DmlExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "onnxruntime": "1.32.0",
+  "model_sha256": {
+    "detector": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+    "depth": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+    "audio": "1510041dce24a2e9e84ec546807ac408ae496da6d1ed41bc3ccba649623f8e19"
+  },
+  "resources_before": {
+    "threads": 1,
+    "open_file_descriptors": 8,
+    "peak_resident_bytes": 94748672,
+    "resident_bytes": 94748672
+  },
+  "resources_after": {
+    "threads": 1,
+    "open_file_descriptors": 8,
+    "peak_resident_bytes": 285122560,
+    "resident_bytes": 226205696
+  },
+  "runs": [
+    {
+      "milliseconds": {
+        "vision_queue_ms": {
+          "sample_count": 76,
+          "total_observations": 76,
+          "p50": 14,
+          "p95": 60,
+          "p99": 68,
+          "max": 68
+        },
+        "vision_inference_ms": {
+          "sample_count": 76,
+          "total_observations": 76,
+          "p50": 75,
+          "p95": 90,
+          "p99": 327,
+          "max": 327
+        },
+        "vision_result_age_ms": {
+          "sample_count": 76,
+          "total_observations": 76,
+          "p50": 94,
+          "p95": 137,
+          "p99": 371,
+          "max": 371
+        },
+        "audio_queue_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 4,
+          "p95": 8,
+          "p99": 8,
+          "max": 8
+        },
+        "audio_inference_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 8,
+          "p95": 43,
+          "p99": 43,
+          "max": 43
+        },
+        "audio_result_age_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 17,
+          "p95": 49,
+          "p99": 49,
+          "max": 49
+        },
+        "depth_queue_ms": {
+          "sample_count": 25,
+          "total_observations": 25,
+          "p50": 76,
+          "p95": 160,
+          "p99": 192,
+          "max": 192
+        },
+        "depth_inference_ms": {
+          "sample_count": 25,
+          "total_observations": 25,
+          "p50": 195,
+          "p95": 284,
+          "p99": 366,
+          "max": 366
+        },
+        "depth_result_age_ms": {
+          "sample_count": 25,
+          "total_observations": 25,
+          "p50": 276,
+          "p95": 360,
+          "p99": 560,
+          "max": 560
+        }
+      },
+      "counts": {
+        "vision_queue_overflow": 7,
+        "depth_queue_overflow": 3,
+        "vision_queue_ms": 76,
+        "vision_inference_ms": 76,
+        "vision_result_age_ms": 76,
+        "audio_queue_ms": 11,
+        "audio_inference_ms": 11,
+        "audio_result_age_ms": 11,
+        "depth_queue_ms": 25,
+        "depth_inference_ms": 25,
+        "depth_result_age_ms": 25
+      }
+    }
+  ],
+  "acoustic_output_verified": false
+}

@@ -1,0 +1,262 @@
+{
+  "tier": "B: real models, generated inputs",
+  "duration_ms": 15138,
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.14",
+  "logical_cpus_reported": 3,
+  "git": {
+    "revision": "843779af7120812baa4f19449857dccae86202d368da63dee0d52e9dda04a4fa",
+    "working_tree_dirty": true
+  },
+  "config_sha256": "3cf5b2d7d5e63b1047c8db5dd1cf6a5ecc077fb469dea175b7dcf4202c22e096",
+  "dataset": {
+    "version": "synthetic-offline-replay-v1",
+    "video_sha256": "886eae372d888ff3ceaa72c5b334220b8c42f892b83fd901cf8ba53f907d2d81",
+    "audio_sha256": "636677d78e769df41319d7fa5dada2a7f0aa355f3e4f89deb0c504b1603c9747",
+    "labelled_field_events": 0
+  },
+  "available_providers": [
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "requested_providers": [
+    "CUDAExecutionProvider",
+    "DmlExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "onnxruntime": "1.32.0",
+  "model_sha256": {
+    "detector": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+    "depth": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+    "audio": "1510041dce24a2e9e84ec546807ac408ae496da6d1ed41bc3ccba649623f8e19"
+  },
+  "resources_before": {
+    "threads": 1,
+    "open_file_descriptors": 8,
+    "peak_resident_bytes": 94851072,
+    "resident_bytes": 94851072
+  },
+  "resources_after": {
+    "threads": 1,
+    "open_file_descriptors": 8,
+    "peak_resident_bytes": 393052160,
+    "resident_bytes": 356667392
+  },
+  "runs": [
+    {
+      "milliseconds": {
+        "vision_queue_ms": {
+          "sample_count": 80,
+          "total_observations": 80,
+          "p50": 7,
+          "p95": 35,
+          "p99": 69,
+          "max": 69
+        },
+        "vision_inference_ms": {
+          "sample_count": 80,
+          "total_observations": 80,
+          "p50": 46,
+          "p95": 88,
+          "p99": 287,
+          "max": 287
+        },
+        "vision_result_age_ms": {
+          "sample_count": 80,
+          "total_observations": 80,
+          "p50": 77,
+          "p95": 136,
+          "p99": 347,
+          "max": 347
+        },
+        "audio_queue_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 4,
+          "p95": 51,
+          "p99": 51,
+          "max": 51
+        },
+        "audio_inference_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 8,
+          "p95": 22,
+          "p99": 22,
+          "max": 22
+        },
+        "audio_result_age_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 18,
+          "p95": 61,
+          "p99": 61,
+          "max": 61
+        },
+        "depth_queue_ms": {
+          "sample_count": 21,
+          "total_observations": 21,
+          "p50": 84,
+          "p95": 122,
+          "p99": 123,
+          "max": 123
+        },
+        "depth_inference_ms": {
+          "sample_count": 21,
+          "total_observations": 21,
+          "p50": 210,
+          "p95": 402,
+          "p99": 716,
+          "max": 716
+        },
+        "depth_result_age_ms": {
+          "sample_count": 21,
+          "total_observations": 21,
+          "p50": 294,
+          "p95": 512,
+          "p99": 725,
+          "max": 725
+        }
+      },
+      "counts": {
+        "vision_queue_overflow": 4,
+        "depth_queue_overflow": 4,
+        "vision_queue_ms": 80,
+        "vision_inference_ms": 80,
+        "vision_result_age_ms": 80,
+        "audio_queue_ms": 11,
+        "audio_inference_ms": 11,
+        "audio_result_age_ms": 11,
+        "depth_queue_ms": 21,
+        "depth_inference_ms": 21,
+        "depth_result_age_ms": 21,
+        "depth_stale_or_reordered": 1
+      }
+    },
+    {
+      "milliseconds": {
+        "vision_queue_ms": {
+          "sample_count": 89,
+          "total_observations": 89,
+          "p50": 4,
+          "p95": 17,
+          "p99": 54,
+          "max": 54
+        },
+        "vision_inference_ms": {
+          "sample_count": 89,
+          "total_observations": 89,
+          "p50": 26,
+          "p95": 55,
+          "p99": 72,
+          "max": 72
+        },
+        "vision_result_age_ms": {
+          "sample_count": 89,
+          "total_observations": 89,
+          "p50": 35,
+          "p95": 82,
+          "p99": 87,
+          "max": 87
+        },
+        "depth_queue_ms": {
+          "sample_count": 29,
+          "total_observations": 29,
+          "p50": 5,
+          "p95": 149,
+          "p99": 151,
+          "max": 151
+        },
+        "depth_inference_ms": {
+          "sample_count": 29,
+          "total_observations": 29,
+          "p50": 148,
+          "p95": 202,
+          "p99": 206,
+          "max": 206
+        },
+        "depth_result_age_ms": {
+          "sample_count": 29,
+          "total_observations": 29,
+          "p50": 151,
+          "p95": 325,
+          "p99": 352,
+          "max": 352
+        },
+        "audio_queue_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 2,
+          "p95": 8,
+          "p99": 8,
+          "max": 8
+        },
+        "audio_inference_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 8,
+          "p95": 19,
+          "p99": 19,
+          "max": 19
+        },
+        "audio_result_age_ms": {
+          "sample_count": 11,
+          "total_observations": 11,
+          "p50": 16,
+          "p95": 30,
+          "p99": 30,
+          "max": 30
+        }
+      },
+      "counts": {
+        "vision_queue_ms": 89,
+        "vision_inference_ms": 89,
+        "vision_result_age_ms": 89,
+        "depth_queue_ms": 29,
+        "depth_inference_ms": 29,
+        "depth_result_age_ms": 29,
+        "audio_queue_ms": 11,
+        "audio_inference_ms": 11,
+        "audio_result_age_ms": 11
+      }
+    },
+    {
+      "milliseconds": {
+        "vision_queue_ms": {
+          "sample_count": 3,
+          "total_observations": 3,
+          "p50": 9,
+          "p95": 29,
+          "p99": 29,
+          "max": 29
+        },
+        "vision_inference_ms": {
+          "sample_count": 3,
+          "total_observations": 3,
+          "p50": 86,
+          "p95": 88,
+          "p99": 88,
+          "max": 88
+        },
+        "vision_result_age_ms": {
+          "sample_count": 3,
+          "total_observations": 3,
+          "p50": 88,
+          "p95": 135,
+          "p99": 135,
+          "max": 135
+        }
+      },
+      "counts": {
+        "vision_queue_ms": 3,
+        "vision_inference_ms": 3,
+        "vision_result_age_ms": 3
+      }
+    }
+  ],
+  "acoustic_output_verified": false,
+  "python_heap_bytes": {
+    "current": 2549740,
+    "peak": 10792273
+  }
+}

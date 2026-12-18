@@ -486,6 +486,7 @@ class DesktopPipeline:
         recent_audio: deque[Hazard] = deque(maxlen=100)
         drained_at: int | None = None
         health_due = started
+        previous_issues: set[str] = set()
         ready = False
         try:
             while (now := self._clock()) - started < math.ceil(1000 * max_seconds):
@@ -500,6 +501,7 @@ class DesktopPipeline:
                     issues = self._issues(watchdog, now)
                     if (
                         not ready
+                        and not getattr(self._output, "unavailable", False)
                         and not issues
                         and (self._vision_processed and self._audio_processed)
                         and watchdog.microphone.last_ms is not None
@@ -517,7 +519,17 @@ class DesktopPipeline:
                             ),
                             now,
                         )
+                    active = {event.issue for event in issues.values()}
+                    for cleared in previous_issues - active:
+                        self._arbiter.cancel(f"health:{cleared}")
+                    previous_issues = active
                     for event in self._health.evaluate(issues, now):
+                        if event.message_id == "resumed" and (
+                            self._camera.status.ended
+                            or self._mic.status.ended
+                            or getattr(self._output, "unavailable", False)
+                        ):
+                            continue
                         self._notice(event, now)
                     if watchdog.overload(now, 100):
                         self._throttle = watchdog.throttle

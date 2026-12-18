@@ -39,6 +39,11 @@ class AlertArbiter:
             ),
         )
 
+    def cancel(self, key: str) -> None:
+        """Remove queued announcements for a condition that no longer applies."""
+        self._queue = [item for item in self._queue if item[3].announcement.dedupe_key != key]
+        heapify(self._queue)
+
     def pop(self, t_ms: int, playing: Severity | None = None) -> Announcement | None:
         """Select the next live alert, preempting lower severity only."""
         self._queue = [item for item in self._queue if item[3].announcement.expires_ms > t_ms]

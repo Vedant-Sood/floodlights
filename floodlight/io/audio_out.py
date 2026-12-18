@@ -87,6 +87,11 @@ class AudioOut:
     def severity(self) -> Severity | None:
         return self._notice.severity if self._notice is not None else None
 
+    @property
+    def unavailable(self) -> bool:
+        """Report when the output adapters have provided no usable alert channel."""
+        return self._unavailable_reported
+
     def _report_failure(self, error: Exception) -> None:
         logging.getLogger("floodlight.output").warning("Audio error: %s", type(error).__name__)
         if not self._output_failed:

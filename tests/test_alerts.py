@@ -103,3 +103,12 @@ def test_approximate_distance_is_internal_metadata():
     assert notice.text == "Obstacle, left."
     assert notice.capture_ms == 3000
     assert notice.distance_m == 2.2
+
+
+def test_obsolete_health_notice_is_removed_without_discarding_hazards():
+    arbiter = AlertArbiter()
+    arbiter.submit(notice(Severity.WARNING, "health:camera"), 10)
+    arbiter.submit(notice(Severity.CRITICAL, "vehicle"), 10)
+    arbiter.cancel("health:camera")
+    assert arbiter.pop(15).dedupe_key == "vehicle"
+    assert arbiter.pop(15) is None

@@ -18,3 +18,6 @@
   priority deadlines on supported equipment.
 - Resource gates remain open. The synthetic checks are deliberately independent
   of physical-device and real-world evaluation requirements.
+- The final review removed queued notices when their condition clears, kept
+  recovery notices tied to live sources and a viable output path, and added a
+  regression test for canceling obsolete health messages without losing hazards.
