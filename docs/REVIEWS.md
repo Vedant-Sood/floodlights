@@ -21,3 +21,7 @@
 - The final review removed queued notices when their condition clears, kept
   recovery notices tied to live sources and a viable output path, and added a
   regression test for canceling obsolete health messages without losing hazards.
+- The first hosted CI run failed before tests because checkout v4 could not
+  fetch the SHA-256 event revision. The workflow uses checkout v6, which
+  negotiates Git's object format, and checks the fetched event ref against
+  the expected commit before running tests.
