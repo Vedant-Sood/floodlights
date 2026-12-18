@@ -1,0 +1,17 @@
+# Provisional model selection
+
+The selected models are pinned, SHA-256 verified, and run through ONNX Runtime.
+Selection is provisional pending target-hardware measurements and labeled data.
+See [model inventory](../MODELS.md) and [benchmark observations](WAVE_1_REPORT.md).
+
+| Slot | Selected | Why this export | Alternatives considered |
+|---|---|---|---|
+| Object detection | Megvii YOLOX Nano FP32, 3,659,407 bytes | Apache-2.0, 416-square input, published upstream plus digest-matched Hugging Face mirror. On four identical-array CPU runs, 9–37 ms against 629–770 ms for OpenCV Zoo YOLOX INT8. | OpenCV Zoo YOLOX 640 INT8 frequently exceeded the freshness budget in the concurrent replay. RT-DETR requires a separate benchmark. Ultralytics packaging carries different license obligations. |
+| Terrain | Depth Anything V2 Small UINT8, 27,258,801 bytes | Apache-2.0 Small weights, dynamic dimensions, relative inverse depth, ONNX artifact under budget | MiDaS Small is a candidate for a measured latency and terrain comparison. |
+| Sound | YAMNet ONNX, 16,093,603 bytes | Published Apache-2.0 export, waveform input, relevant AudioSet labels | EfficientAT could reduce inference costs but its preprocessing and ONNX export require separate verification. |
+
+The source packages, model architecture, export and trained parameters are distinct.
+The repository distributes code and metadata. The executable and any local Piper
+voice are independently supplied. Training-data rights and mobile redistribution
+should be reviewed before packaging. The four-run detector comparison measured inference alone. Selection did not include comparative real-world accuracy. Thresholding, output validation, and preprocessing
+tests are in `tests/test_model_adapters.py`.

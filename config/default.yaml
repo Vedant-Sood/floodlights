@@ -1,0 +1,16 @@
+camera: {source: 0, width: 640, height: 360, fps: 15, hfov_deg: 70, height_m: 1.2, pitch_deg: 0}
+audio: {input: default, sample_rate: 16000, output: default, stereo_pan: true, indoors: false}
+speech: {engine: auto, rate_wpm: 190, units: meters, step_length_m: 0.7}
+hazards:
+  corridor: {width_frac_near: 0.5, width_frac_far: 0.2}
+  ttc_critical_s: 3.0
+  ttc_warning_s: 6.0
+  cooldown_s: {critical: 2.0, warning: 5.0, info: 15.0}
+  min_score: {vehicle: 0.35, person: 0.4, default: 0.45}
+  terrain: {enabled: true, rate_hz: 5, edge: 0.2, span: 0.3, persist: 3, near: 0.82}
+  audio_threshold: 0.35
+runtime:
+  providers: [CUDAExecutionProvider, DmlExecutionProvider, CPUExecutionProvider]
+  vision_threads: 2
+  auxiliary_threads: 1
+  restart_limit: 3

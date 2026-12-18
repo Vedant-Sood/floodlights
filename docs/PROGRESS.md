@@ -1,0 +1,73 @@
+# Progress
+
+Active wave is Wave 1 (M0–M6, M3.5, M11, and integrated review M11.5). Gate status reflects the verification
+available in this environment. The voice, navigation, people, and OCR milestones
+belong to Wave 2.
+
+## M0 — Bootstrap
+
+- [x] Set up uv, Nox, Ruff, mypy, and the Linux/Windows CI matrix.
+- [x] Load validated YAML with environment overrides and local rotating logs. AT: tests/test_bootstrap.py::test_configuration_overrides
+- [x] Add desktop CLI, doctor and state files. AT: tests/test_bootstrap.py::test_cli_entrypoint
+- [ ] Confirm the full GitHub Actions matrix.
+
+## M1 — Input
+
+- [x] Define portable sensor, hazard, and announcement types.
+- [x] Implement OpenCV live/file capture and mono microphone/WAV windows.
+- [x] Test bounded queues and the shared replay timeline. AT: tests/test_sources.py
+
+## M2 — Alert output
+
+- [x] Implement arbiter, expiry, cooldowns, clock-face phrasing and severity escalation. AT: tests/test_alerts.py
+- [x] Synthesize stereo earcons and add a desktop haptics interface.
+- [x] Verify logical preemption of speech with a fake subprocess. AT: tests/test_alerts.py::test_output_cancels_speech_before_critical
+- [ ] Verify Piper/eSpeak/SAPI and the 50 ms preemption budget through physical audio devices.
+
+## M3 — Model runtime
+
+- [x] Verify pinned detector, depth and YAMNet weight checksums and licenses.
+- [x] Implement local registry and model CLI. AT: tests/test_model_runtime.py::test_registered_sizes_and_unique_models
+- [x] Test resumable downloads and ORT provider fallback. AT: tests/test_model_runtime.py
+
+## M3.5 — Integrated CLI
+
+- [x] Exercise the production model, worker, replay, and alert path through the actual CLI.
+- [x] Verify generated replay produces a camera degradation announcement. AT: tests/test_pipeline.py
+- [ ] Confirm actual audio output on target hardware.
+
+## M4 — Vision
+
+- [x] Integrate YOLOX inference with IoU/Kalman tracking.
+- [x] Implement camera bearings, guarded distance and TTC estimates.
+- [x] Test cars, obstacles, crowds and signal consistency. AT: tests/test_hazard_scenarios.py
+- [ ] Evaluate false alerts and recall on labeled real-world clips.
+
+## M5 — Terrain
+
+- [x] Integrate Depth Anything V2 Small inference.
+- [x] Add configured terrain heuristics, temporal persistence and detection overlap filtering.
+- [x] Verify generated positive and negative depth examples. AT: tests/test_hazard_scenarios.py::test_synthetic_terrain
+
+## M6 — Audio and fusion
+
+- [x] Integrate YAMNet and retain recent event confidence and RMS history.
+- [x] Test sustained alarms and engine approach. AT: tests/test_hazard_scenarios.py::test_audio_two_of_three_and_approach
+- [x] Test cross-modal escalation and behavior when audio is unavailable. AT: tests/test_hazard_scenarios.py::test_fusion_escalation_and_audio_loss
+
+## M11 — Robustness
+
+- [x] Wire independent capture/model workers, replay, alert arbitration and failure reporting.
+- [x] Test degraded-state timing and recovery, restart limits, and overload transitions. AT: tests/test_health.py
+- [ ] Verify capture and acoustic recovery on physical devices. See B-001 and B-002.
+
+## M11.5 — Integrated review
+
+- [x] Revisit safety assumptions and record verification boundaries. See docs/REVIEWS.md.
+- [x] Measure model performance on generated input and compare detector candidates.
+- [ ] Validate physical output, reference laptop performance, and field accuracy.
+
+## Completed milestone checks
+
+The hardware-independent gates for M1 and M3 through M6 pass locally.
+The cross-platform, acoustic, and field verification tasks above remain open.

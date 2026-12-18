@@ -1,0 +1,81 @@
+"""Monitor independent desktop source and model health."""
+
+from collections import deque
+from dataclasses import dataclass, field
+
+from floodlight.core.health import HealthEvent
+
+
+@dataclass
+class SignalHealth:
+    start_ms: int
+    last_ms: int | None = None
+    bad_since_ms: int | None = None
+    bad_kind: str | None = None
+
+    def observe(self, t_ms: int, quality: str | None = None) -> None:
+        """Record source heartbeat and continuous quality degradation."""
+        self.last_ms = t_ms
+        if self.bad_kind != quality:
+            self.bad_kind = quality
+            self.bad_since_ms = t_ms if quality is not None else None
+
+    def issue(self, t_ms: int, lost: str, *, stall_ms: int, quality_ms: int) -> str | None:
+        """Return the highest-priority input failure."""
+        last = self.start_ms if self.last_ms is None else self.last_ms
+        if t_ms - last > stall_ms:
+            return lost
+        if self.bad_since_ms is not None and t_ms - self.bad_since_ms >= quality_ms:
+            return self.bad_kind
+        return None
+
+
+class Watchdog:
+    def __init__(self, t_ms: int) -> None:
+        self.camera = SignalHealth(t_ms)
+        self.microphone = SignalHealth(t_ms)
+        self._latencies: deque[tuple[int, int]] = deque(maxlen=400)
+        self._overloaded_since: int | None = None
+        self._last_throttle = t_ms
+        self.throttle = 0
+
+    def report_latency(self, t_ms: int, latency_ms: int) -> None:
+        """Record elapsed milliseconds for one vision inference."""
+        self._latencies.append((t_ms, latency_ms))
+
+    def overload(self, t_ms: int, budget_ms: float) -> bool:
+        """Increase throttle one step per sustained five-second overload."""
+        while self._latencies and self._latencies[0][0] < t_ms - 5000:
+            self._latencies.popleft()
+        values = sorted(elapsed for _, elapsed in self._latencies)
+        overloaded = len(values) >= 4 and values[int(0.95 * (len(values) - 1))] > budget_ms
+        if not overloaded:
+            self._overloaded_since = None
+            return False
+        if self._overloaded_since is None:
+            self._overloaded_since = t_ms
+        if self.throttle < 3 and t_ms - max(self._last_throttle, self._overloaded_since) >= 5000:
+            self._last_throttle = t_ms
+            self.throttle += 1
+            return True
+        return False
+
+
+@dataclass
+class RestartBudget:
+    limit: int
+    recent_ms: deque[int] = field(default_factory=deque)
+
+    def allow(self, t_ms: int) -> bool:
+        """Allow at most the configured restarts in any rolling minute."""
+        while self.recent_ms and t_ms - self.recent_ms[0] >= 60_000:
+            self.recent_ms.popleft()
+        if len(self.recent_ms) >= self.limit:
+            return False
+        self.recent_ms.append(t_ms)
+        return True
+
+
+def worker_issue(component: str, key: str) -> HealthEvent:
+    """Name a failing worker in an announcement event."""
+    return HealthEvent(component, key, (("component", component),))

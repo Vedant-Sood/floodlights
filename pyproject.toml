@@ -1,0 +1,57 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "floodlight"
+version = "0.1.0"
+description = "On-device audio and video hazard alerts for low-vision users"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = "MIT"
+dependencies = [
+    "numpy>=1.26,<3",
+    "opencv-python>=4.9",
+    "onnxruntime>=1.19",
+    "sounddevice>=0.5",
+    "soundfile>=0.13",
+    "pydantic-settings>=2.7",
+    "pyyaml>=6",
+    "httpx>=0.28",
+    "platformdirs>=4",
+    "pyttsx3>=2.98",
+    "typer>=0.15",
+]
+
+[project.optional-dependencies]
+cuda = ["onnxruntime-gpu>=1.19"]
+directml = ["onnxruntime-directml>=1.19; sys_platform == 'win32'"]
+
+[project.scripts]
+floodlight = "floodlight.cli:app"
+
+[dependency-groups]
+dev = ["nox", "ruff", "mypy", "types-pyyaml", "pytest", "pytest-timeout", "hypothesis", "coverage[toml]", "onnx"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["floodlight"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["work.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "floodlight.core.*"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+timeout = 30
