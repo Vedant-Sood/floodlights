@@ -23,6 +23,7 @@ from floodlight.logging_setup import configure_logging
 from floodlight.messages import message
 from floodlight.models.download import pull, verified
 from floodlight.models.registry import ModelSpec, model_cache, registry
+from floodlight.storage.face_store import FaceStore
 
 app = typer.Typer(no_args_is_help=True, help="Floodlight on-device hazard alerts.")
 models = typer.Typer(no_args_is_help=True, help="Manage local ONNX models.")
@@ -51,9 +52,11 @@ def _settings(config: Path | None) -> Settings:
 
 
 def _selected(model_id: str | None) -> list[ModelSpec]:
-    entries = registry()
+    entries = registry(optional=model_id is not None)
     if model_id is None:
         return list(entries.values())
+    if model_id == "voice":
+        return [entries[name] for name in ("voice", "decoder", "vocab")]
     if model_id in entries:
         return [entries[model_id]]
     raise typer.BadParameter(f"Choose one of: {', '.join(entries)}.", param_hint="--id")
@@ -72,7 +75,7 @@ def _report_models(model_id: str | None) -> bool:
 @models.command("list")
 def list_models() -> None:
     """List model licenses, expected byte sizes, and installed status."""
-    for spec in _selected(None):
+    for spec in registry(optional=True).values():
         status = "installed" if spec.path(model_cache()).is_file() else "missing"
         typer.echo(f"{spec.id}: {spec.license}, {spec.size_bytes} bytes, {status}")
 
@@ -115,7 +118,7 @@ def doctor(config: Path | None = None, tone: bool = False, probe_camera: bool = 
     typer.echo(f"ONNX providers: {', '.join(onnxruntime.get_available_providers())}")
     _report_models(None)
     if not os.environ.get("FLOODLIGHT_GOOGLE_MAPS_KEY"):
-        typer.echo("Google Maps API key is missing. Online routing is pending Wave 2.")
+        typer.echo("Google Maps key missing. Saved routes work offline.")
     try:
         import sounddevice as sd
     except (OSError, ImportError) as error:
@@ -139,17 +142,34 @@ def run(
     audio: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
     max_seconds: Annotated[float, typer.Option(min=0.1, max=3600.0)] = 60,
     config: Path | None = None,
+    interactive: bool = False,
+    route: Path | None = None,
+    gps: Path | None = None,
+    latlon: str | None = None,
+    port: str | None = None,
+    provider: str = "saved",
+    passphrase: bool = False,
+    enroll_name: str | None = None,
 ) -> None:
     """Run live or replay hazards for a bounded duration."""
     from floodlight.app import DesktopPipeline, Inputs, model_processors
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
 
-    protect_offline_process()
+    if provider == "saved":
+        protect_offline_process()
+    elif provider not in {"google", "osm"} or not interactive:
+        raise typer.BadParameter("Online maps require --interactive and --provider google or osm.")
 
     if camera is not None and video is not None:
         raise typer.BadParameter("Choose --camera or --video.")
     if mic is not None and audio is not None:
         raise typer.BadParameter("Choose --mic or --audio.")
     settings = _settings(config)
+    if enroll_name and (not settings.people.enabled or not interactive or video or audio or gps):
+        raise typer.BadParameter("Enrollment needs live interactive mode and people.enabled.")
+    enabled = interactive or any((route, gps, latlon, port, settings.people.enabled))
+    store = _unlock(passphrase) if settings.people.enabled else None
     configure_logging()
     required = ["detector", "audio"]
     if settings.hazards.terrain.enabled:
@@ -173,14 +193,27 @@ def run(
     for attempt in range(2):
         tts = NullTTS() if settings.speech.engine == "null" else DesktopTTS(settings.speech)
         output = AudioOut(settings.audio, tts, emit)
-        processors = model_processors(settings, model_cache())
+        assistant = None
+        if enabled:
+            try:
+                nav = Navigation(route, gps, latlon, port, provider)
+            except Exception as error:
+                raise typer.BadParameter(
+                    "Check saved route and choose one valid location source."
+                ) from error
+            assistant = Assistant(settings, nav, store, interactive, bool(video or audio or gps))
+            if enroll_name:
+                assistant.commands.put("enroll " + enroll_name)
+        processors = model_processors(settings, model_cache(), assistant=assistant)
         sources = Inputs(
             video
             if video is not None
             else (camera if camera is not None else settings.camera.source),
             audio if audio is not None else mic_source,
         )
-        pipeline = DesktopPipeline(settings, sources, processors, output, monotonic_ms)
+        pipeline = DesktopPipeline(
+            settings, sources, processors, output, monotonic_ms, assistant=assistant
+        )
         start = monotonic_ms()
         try:
             asyncio.run(pipeline.run(remaining))
@@ -196,7 +229,7 @@ def run(
             logger = logging.getLogger("floodlight.cli")
             logger.error("Hazard pipeline stopped (%s).", type(error).__name__)
             remaining -= (monotonic_ms() - start) / 1000
-            if attempt or remaining <= 0.1:
+            if enabled or attempt or remaining <= 0.1:
                 emit(message("fatal"))
                 raise typer.Exit(1) from error
             now = monotonic_ms()
@@ -362,6 +395,138 @@ def soak(
 ) -> None:
     """Repeat bounded real-model pipeline startups and record diagnostics."""
     _exercise(config, max_seconds, report, repeats=True)
+
+
+people = typer.Typer(no_args_is_help=True, help="Manage encrypted, consented templates.")
+app.add_typer(people, name="people")
+
+
+def _unlock(passphrase: bool) -> FaceStore:
+    from floodlight.storage.face_store import unlock
+
+    try:
+        return unlock(passphrase)
+    except Exception as error:
+        typer.echo(
+            "Cannot unlock people. Check OS keyring or original --passphrase.",
+            err=True,
+        )
+        raise typer.Exit(1) from error
+
+
+@people.command("list")
+def people_list(passphrase: bool = False) -> None:
+    """List locally enrolled names."""
+    protect_offline_process()
+    typer.echo(", ".join(sorted(_unlock(passphrase).people)) or "No enrollments.")
+
+
+@people.command("forget")
+def people_forget(name: str, passphrase: bool = False) -> None:
+    """Confirm deletion of one person's templates."""
+    if name.casefold() == "everyone":
+        raise typer.BadParameter("Use forget-all to delete all templates.")
+    _forget(name, passphrase)
+
+
+@people.command("forget-all")
+def forget_all(passphrase: bool = False) -> None:
+    """Confirm deletion of every template."""
+    _forget("everyone", passphrase)
+
+
+def _forget(name: str, passphrase: bool) -> None:
+    protect_offline_process()
+    store = _unlock(passphrase)
+    typer.confirm("Delete " + name + " from this store?", abort=True)
+    try:
+        typer.echo("Deleted." if store.forget(name) else "No matching entries.")
+    except (OSError, ValueError) as error:
+        typer.echo("Store update failed. Reopen and check entries.", err=True)
+        raise typer.Exit(1) from error
+
+
+@app.command()
+def enroll(
+    name: Annotated[str, typer.Option()],
+    config: Path | None = None,
+    passphrase: bool = False,
+    max_seconds: Annotated[float, typer.Option(min=5, max=120)] = 45,
+) -> None:
+    """Start the live enrollment dialogue. Type confirm only after informed consent."""
+    run(
+        config=config,
+        interactive=True,
+        passphrase=passphrase,
+        enroll_name=name,
+        max_seconds=max_seconds,
+    )
+
+
+@app.command()
+def nav(
+    route: Path | None = None,
+    to: str | None = None,
+    provider: str = "saved",
+    gps: Path | None = None,
+    latlon: str | None = None,
+    port: str | None = None,
+    choice: Annotated[int | None, typer.Option(min=1, max=3)] = None,
+    speed: Annotated[float, typer.Option(min=0.1, max=100)] = 1,
+    max_seconds: Annotated[float, typer.Option(min=0.1, max=3600)] = 30,
+) -> None:
+    """Text route exercise without hazard detection. Online providers require explicit selection."""
+    from threading import Event
+
+    from floodlight.navigation import Navigation
+
+    if provider == "saved":
+        protect_offline_process()
+    if (
+        not any((gps, latlon, port))
+        or (provider == "saved" and not route)
+        or (provider != "saved" and not to)
+    ):
+        raise typer.BadParameter("Choose --gps, --latlon or --port and a --route or online --to.")
+    stop = Event()
+    typer.echo("Route exercise. Live hazard detection inactive.")
+    try:
+        session = Navigation(route, gps, latlon, port, provider, speed)
+        typer.echo(session.start(stop))
+        end = monotonic_ms() + max_seconds * 1000
+        while not session.current() and monotonic_ms() < end and not session.failed:
+            stop.wait(0.05)
+        if not session.current():
+            raise ValueError("No fix.")
+        if to:
+            typer.echo(asyncio.run(session.request("navigate", to)))
+            if provider != "saved":
+                if not choice:
+                    typer.echo("Repeat with --choice NUMBER to select a destination.")
+                    return
+                typer.echo(asyncio.run(session.request("choose", str(choice))))
+        if not session.guide:
+            raise ValueError("No route.")
+        while monotonic_ms() < end:
+            messages = session.tick()
+            for text in messages:
+                typer.echo(text)
+            if session.location:
+                if not messages:
+                    typer.echo(session.next_turn())
+                break
+            if session.failed:
+                raise ValueError("Location lost.")
+            if session.guide.arrived:
+                break
+            stop.wait(0.03)
+    except Exception as error:
+        typer.echo(
+            "Guidance unavailable. Check location, route and provider configuration.", err=True
+        )
+        raise typer.Exit(1) from error
+    finally:
+        stop.set()
 
 
 if __name__ == "__main__":

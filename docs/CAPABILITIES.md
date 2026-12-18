@@ -24,8 +24,7 @@ Tier C is not evaluated.
 | Fault reporting and freshness | VERIFIED_SYNTHETIC | `core/freshness.py`, `workers/watchdog.py`, `tests/test_health.py`, `tests/test_temporal_integrity.py`, Tier B darkness/recovery | Native capture stalls, device changes, drift measurement and long-term recovery need target-hardware validation. |
 | Offline runtime | VERIFIED_SYNTHETIC | `io/offline.py`, ONNX telemetry disabled, `tests/test_temporal_integrity.py::test_offline_mode_rejects_python_dns_and_connections` | Python socket and DNS hooks covered. OS-level native library egress unaudited. |
 | CPU budgets and short soak | IN_PROGRESS | `exercise.py`, `reports/bench.json`, `reports/soak.json` | Generated workloads only. No independently labeled recall, acoustic latency or extended runtime validation. |
-| Accessibility and training | IN_PROGRESS | Keyboard-accessible CLI, local output test, named offline earcon lessons | Interactive repeat, cancel, status and screen-reader verification remain open. |
-| Navigation, voice, enrollment, OCR | NOT_STARTED | Future Wave 2 | Deferred by scope. No production stubs are invoked. |
+| Accessibility and training | IN_PROGRESS | Keyboard-accessible CLI, local output test, named offline earcon lessons | Repeat, cancel and status now have a keyboard path. Screen-reader testing remains open. |
 
 ### Independent review evidence
 
@@ -37,3 +36,20 @@ current sound evidence, clipped boxes and enabled signal diagnostics.
 These are VERIFIED_SYNTHETIC. See [review](REVIEWS.md) and the
 [generated rerun](WAVE_1_REPORT.md). Live output, timing and accessibility
 statuses remain unchanged. Earlier hosted CI evidence applies to the baseline.
+
+## Phase 2 desktop build
+
+Linux x86-64, Python 3.11 and 3.12. Tests below are in
+`tests/test_commands.py` and `tests/test_navigation.py`. See
+[setup and limitations](WAVE_2.md) and [model pins](../floodlight/models/optional.yaml).
+
+| Feature | Status | Implementation and evidence | Still needed |
+|---|---|---|---|
+| M7 English commands | VERIFIED_SYNTHETIC | core/intents.py, workers/assistant.py, models/adapters/commands.py. test_command_corpus, test_voice_window_routing_and_confirmation_boundary and examples/check_voice.py with quantized Whisper tiny.en on ORT CPU | Live microphones, accents, noise, feedback and accessible controls |
+| M8 saved routes | VERIFIED_SYNTHETIC | core/guidance.py, navigation.py, io/location.py. test_offline_cli_no_device_or_map_provider, test_location_dropout_and_recovery and generated GPX | Controlled field testing of drift, missed turns and incorrect routes |
+| M8 online and serial | IMPLEMENTED_UNVERIFIED | providers/maps.py and io/location.py. test_map_requests uses mock HTTP and test_nmea_checksum_and_fix uses strings | Authorized services, routing terms and GPS hardware |
+| M9 enrollment and deletion | VERIFIED_SYNTHETIC | storage/face_store.py, core/people.py. test_consent_and_encrypted_store with synthetic vectors | Desktop keyrings, recovery and secure storage review |
+| M9 identification | IMPLEMENTED_UNVERIFIED | models/adapters/face.py. YuNet and SFace ORT CPU executed on generated arrays only | Consented inputs, match calibration, false matches and spoofing |
+| M10 scene and reading | VERIFIED_SYNTHETIC | core/scene.py, workers/assistant.py and models/adapters/commands.py. test_generated_text, test_router_uncertainty_and_controls and generated replay with Tesseract 5.5.0 | Real signs, framing, lighting, spoken delivery and OCR errors |
+
+Tier C NOT EVALUATED for all rows. No target hardware or real-input claim.

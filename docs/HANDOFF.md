@@ -1,4 +1,22 @@
-# Wave 1 handoff
+# Wave 2 handoff
+
+Local phase-2 branch based on reviewed main 3fe1653. M7–M10 desktop
+implementation passed local checks on Linux with Python 3.11 and 3.12.
+Follow [the guide](WAVE_2.md) for optional model setup, consent and privacy.
+Run these commands from the project root.
+
+```text
+uv sync --locked
+uv run --locked nox -s check
+uv run --locked floodlight nav --route examples/practice.json --gps examples/practice.gpx --max-seconds 12
+uv run --locked floodlight output-test
+```
+
+Next verify delivered output, hazard preemption and depth stalls under load
+on a supervised target desktop. No field validation has taken place. See
+[open checks](BLOCKERS.md) and [review](REVIEWS.md).
+
+## Historical Wave 1 handoff
 
 Wave 1 code and the integrated replay are ready for review. The release
 verification gates remain open because real-world input, acoustic devices and

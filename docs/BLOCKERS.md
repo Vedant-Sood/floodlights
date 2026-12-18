@@ -13,3 +13,12 @@
   compatibility wheel that depends on pywin32. PyPI metadata and wheel
   metadata report an unknown license. See
   https://pypi.org/project/pypiwin32/223/ and THIRD_PARTY.md.
+
+## Wave 2 open validation
+
+Generated interactive replay reported unavailable audio output and a depth
+stall. Device playback, contention, acoustic latency and screen-reader access
+remain unverified. The command worker serializes optional operations, so
+speech inference or a map request can delay route cues. Offline GPX and typed
+commands remain available for exercises. No live provider account, serial
+receiver or consented biometric evaluation was used. See HUMAN_TODO.md.

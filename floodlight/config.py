@@ -31,6 +31,7 @@ class Audio(BaseModel):
 class Speech(BaseModel):
     engine: Literal["auto", "pyttsx3", "piper", "null"] = "auto"
     rate_wpm: Annotated[int, Field(ge=50, le=400)] = 190
+    volume: Annotated[float, Field(ge=0.1, le=1)] = 0.85
     units: Literal["meters", "steps"] = "meters"
     directions: Literal["clock", "side"] = "clock"
     step_length_m: Annotated[float, Field(gt=0)] = 0.7
@@ -89,7 +90,14 @@ class Runtime(BaseModel):
     restart_limit: Annotated[int, Field(ge=0, le=3)] = 3
 
 
+class People(BaseModel):
+    enabled: bool = False
+    match_threshold: Annotated[float, Field(ge=0.35, le=1)] = 0.55
+    announce_cooldown_s: Annotated[int, Field(ge=10, le=3600)] = 60
+
+
 class Settings(BaseSettings):
+    people: People = People()
     model_config = SettingsConfigDict(env_prefix="FLOODLIGHT_", env_nested_delimiter="__")
     camera: Camera = Camera()
     audio: Audio = Audio()

@@ -66,3 +66,15 @@ installation, CI definition, existing reports, documentation and tests.
 The existing benchmark and soak JSON both identify revision `843779a`,
 which is absent from the current main history. Attribution to `68bd5cc`
 cannot be established from those files. Keep them as historical evidence.
+
+## Wave 2 independent integration checks on base 3fe1653
+
+Reviewed command dispatch, confirmation boundaries, stale input, output
+priority, offline startup, provider failures, model checks and storage.
+Optional tasks run away from the hazard loop but share CPU and audio output.
+Keyboard confirmation guards enrollment, deletion and emergency practice.
+No crossing permission follows from a route instruction or signal detection.
+
+- Tier A and generated integration tests passed with locked Nox on Linux Python 3.11 and 3.12 (74 each). Map HTTP was simulated.
+- Tier B used pinned ORT CPU weights on generated input. Whisper matched 16/20 development prompts. Face sessions ran on arrays without any identity evaluation. Interactive video and WAV replay with GPX and speech disabled read PLATFORM 12 through system Tesseract and reached the example endpoint. An audio failure and depth stall were reported. No acoustic latency was measured.
+- Tier C NOT EVALUATED. Windows, remote CI, device loss during speech, accessible field use and real route and person accuracy remain open. See WAVE_2.md for reproduction and BLOCKERS.md for limitations.

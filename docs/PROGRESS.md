@@ -1,6 +1,6 @@
 # Progress
 
-Active wave is Wave 1 (M0–M6, M3.5, M11, and integrated review M11.5). Gate status reflects the verification
+Original scope was Wave 1 (M0–M6, M3.5, M11, and integrated review M11.5). Gate status reflects the verification
 available in this environment. The voice, navigation, people, and OCR milestones
 belong to Wave 2.
 
@@ -76,3 +76,10 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 
 - Baseline `286a322` passed `uv run --locked nox -s check` on Linux Python 3.11 and 3.12 (39 tests each). All three pinned models downloaded and verified. Physical devices remain unavailable.
 - Final locked Nox checks passed on both Linux interpreters (54 tests each). Verified model hashes, generated CLI replay, demo, benchmark, bounded soak and expected no-device errors. Next measure physical delivery and validate stale-result rates on the reference hardware.
+
+## Wave 2 — M7 through M10
+- Started on local branch phase-2 from reviewed main 3fe1653. Locked baseline check passed 54 tests.
+- Verified checksums and ran all three optional ONNX sessions on generated arrays. Added command grammar, saved-route and online adapters, encrypted store and offline OCR.
+- Next connect the bounded command worker and CLI, verify failure paths and rerun locked checks. No physical hardware or consented dataset available.
+- M7–M10 integrated. The first local speech model performed poorly on fixed windows. Verified the smaller Whisper tiny.en ONNX encoder, decoder and vocabulary and ran synthetic command comparisons. Linux locked checks passed 67 tests. Next exercise final command, failure and privacy tests and complete review.
+- M7–M10 desktop checkpoint passed `uv run --locked nox -s check` on Linux Python 3.11 and 3.12 (74 tests each). Generated CLI navigation and interactive OCR completed. Voice matched 16/20 development prompts. Hardware gates remain open. Next validate output and load on supervised hardware.

@@ -28,7 +28,8 @@ def _piper(binary: str, voice: str, text: str) -> None:
 
 def main() -> None:
     protect_offline_process()
-    rate, engine, binary, voice, text = sys.argv[1:]
+    rate, engine, binary, voice, volume = sys.argv[1:]
+    text = sys.stdin.buffer.read(2400).decode("utf-8")
     if voice and engine in ("piper", "auto"):
         try:
             _piper(binary, voice, text)
@@ -42,6 +43,7 @@ def main() -> None:
 
     speech = pyttsx3.init()
     speech.setProperty("rate", int(rate))
+    speech.setProperty("volume", float(volume))
     speech.say(text)
     speech.runAndWait()
 

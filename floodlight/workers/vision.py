@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from floodlight.core.calibration import CameraCalibration
 from floodlight.core.hazards.vision import VisionHazards, signal_color
 from floodlight.core.tracker import Tracker
-from floodlight.core.types import Box, Detector, Frame, Hazard
+from floodlight.core.types import Box, Detection, Detector, Frame, Hazard
 
 
 @dataclass(frozen=True)
@@ -71,8 +71,10 @@ class VisionWorker:
         mount: Mount = Mount(),
         *,
         diagnostics: bool = False,
+        observe: Callable[[Frame, list[Detection]], None] | None = None,
         fresh: Callable[[int], bool] | None = None,
     ) -> None:
+        self._observe = observe
         self._fresh = fresh
         self._detector = detector
         self._hazards = hazards
@@ -134,6 +136,8 @@ class VisionWorker:
         detections = self._detector(frame)
         if self._fresh is not None and not self._fresh(frame.t_ms):
             return [], ()
+        if self._observe:
+            self._observe(frame, detections)
         tracks = self._tracker.update(detections, frame.t_ms)
         boxes = tuple(d.box_xyxy for d in detections)
         stable = self._motion.stable(frame, boxes) and valid

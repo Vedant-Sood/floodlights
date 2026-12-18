@@ -21,6 +21,9 @@ dependencies = [
     "platformdirs>=4",
     "pyttsx3>=2.98",
     "typer>=0.15",
+    "cryptography>=51.0.1",
+    "keyring>=25.7.0",
+    "pyserial>=3.5",
 ]
 
 [project.optional-dependencies]

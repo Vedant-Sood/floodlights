@@ -10,3 +10,7 @@
 - D-008. Switch from the initial 640-square YOLOX INT8 to YOLOX Nano FP32 after measuring model inference; keep the selected operating point provisional.
 - D-009. Start each model on first input and take the latest sample again after loading. A missing sensor should never leave an unused ONNX session initializing at shutdown.
 - D-010. Use capture age for output health and gate state updates after inference. A responsive worker may return only expired samples.
+- D-011. Select quantized Whisper tiny.en ONNX over Wav2Vec2 for short English commands after generated speech comparisons. Retain keyboard control and require typed confirmation for sensitive actions.
+- D-012. Use local saved routes for offline guidance. Remote routing requires explicit provider selection. Avoid persistent provider caches pending a terms review.
+- D-013. Gate enrollment on consent, consistent observations and encrypted storage. Reject unusable keyrings without automatic fallback.
+- D-014. Use system Tesseract through bounded local pipes for optional OCR. This desktop exception avoids another model download and requires separate mobile review.

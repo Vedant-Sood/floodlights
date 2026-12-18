@@ -242,3 +242,17 @@ license files govern their use.
 | [typing-extensions 4.16.0](https://pypi.org/project/typing-extensions/4.16.0/) | PSF-2.0 | 113555 | `dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5` |
 | [typing-inspection 0.4.5](https://pypi.org/project/typing-inspection/0.4.5/) | MIT | 81194 | `7f16c411e7930dc79596d42ab44672a3fe5f60eb34b781a1647e7872363120c7` |
 | [virtualenv 21.19.0](https://pypi.org/project/virtualenv/21.19.0/) | MIT | 3071369 | `123b198e16bd4700b02c01513d1c3c4e97fb0efb19cdb76c434bb1a3585e9d05` |
+| [backports-tarfile 1.2.0](https://pypi.org/project/backports-tarfile/1.2.0/) | MIT License | 86406 | `d75e02c268746e1b8144c278978b6e98e85de6ad16f8e4b0844a154557eca991` |
+| [cryptography 51.0.1](https://pypi.org/project/cryptography/51.0.1/) | Apache-2.0 OR BSD-3-Clause | 909613 | `1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483` |
+| [importlib-metadata 10.2.0](https://pypi.org/project/importlib-metadata/10.2.0/) | Apache-2.0 | 72457 | `9413a2029fd9ca5669d27f1386071bbfe3c7ebca0545692ec975088241fe1d79` |
+| [jaraco-classes 3.4.0](https://pypi.org/project/jaraco-classes/3.4.0/) | MIT License | 11780 | `47a024b51d0239c0dd8c8540c6c7f484be3b8fcf0b2d85c13825780d3b3f3acd` |
+| [jaraco-context 6.1.2](https://pypi.org/project/jaraco-context/6.1.2/) | MIT | 16801 | `f1a6c9d391e661cc5b8d39861ff077a7dc24dc23833ccee564b234b81c82dfe3` |
+| [jaraco-functools 4.6.0](https://pypi.org/project/jaraco-functools/4.6.0/) | MIT | 20837 | `880c577ec9720b3a052d5bc611fb9f2269b3d87902ef42440df443b88e443280` |
+| [jeepney 0.9.0](https://pypi.org/project/jeepney/0.9.0/) | MIT | 106758 | `cf0e9e845622b81e4a28df94c40345400256ec608d0e55bb8a3feaa9163f5732` |
+| [keyring 25.7.0](https://pypi.org/project/keyring/25.7.0/) | MIT | 63516 | `fe01bd85eb3f8fb3dd0405defdeac9a5b4f6f0439edbb3149577f244a2e8245b` |
+| [lazy-importer 0.1.0](https://pypi.org/project/lazy-importer/0.1.0/) | Apache-2.0 | 84008 | `b2e296716ce015c0cd80e57b940e52727c5b934b34b8656d5ce06bdd0ee5fbdd` |
+| [more-itertools 11.2.1](https://pypi.org/project/more-itertools/11.2.1/) | MIT | 154133 | `cbf08fd0af284dc69718b9b76a8e6203df624d70209ea511e4219d350c856f63` |
+| [pyserial 3.5](https://pypi.org/project/pyserial/3.5/) | BSD | 159125 | `3c77e014170dfffbd816e6ffc205e9842efb10be9f58ec16d3e8675b4925cddb` |
+| [pywin32-ctypes 0.2.3](https://pypi.org/project/pywin32-ctypes/0.2.3/) | BSD-3-Clause | 29471 | `d162dc04946d704503b2edc4d55f3dba5c1d539ead017afa00142c38b9885755` |
+| [secretstorage 3.5.0](https://pypi.org/project/secretstorage/3.5.0/) | BSD-3-Clause | 19884 | `f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be` |
+| [zipp 4.1.2](https://pypi.org/project/zipp/4.1.2/) | MIT | 27864 | `cf474b90b07ea932637e17c6b9479de2b2882900b0d311bdaf4f5c000a15a97f` |

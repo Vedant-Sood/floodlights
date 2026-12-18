@@ -15,3 +15,14 @@ The repository distributes code and metadata. The executable and any local Piper
 voice are independently supplied. Training-data rights and mobile redistribution
 should be reviewed before packaging. The four-run detector comparison measured inference alone. Selection did not include comparative real-world accuracy. Thresholding, output validation, and preprocessing
 tests are in `tests/test_model_adapters.py`.
+
+## Phase 2 provisional choices
+
+On the same ten short prompts per synthetic Flite voice, trimmed Wav2Vec2
+matched 4/10 (slt) and 5/10 (awb). Whisper tiny.en ONNX matched 9/10 and
+7/10. These are development checks only. The quantized export runs locally
+with the existing CPU runtime. YuNet and SFace provide local face alignment
+and embedding without requiring a remote identity service. Neither has been
+evaluated on people here. System Tesseract was available for local generated
+text checks without provisioning RapidOCR. See [model records](../MODELS.md).
+No mobile performance or accuracy ranking is established.

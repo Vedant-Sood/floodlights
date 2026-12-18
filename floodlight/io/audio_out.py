@@ -47,7 +47,7 @@ class DesktopTTS:
 
     def speak(self, text: str) -> subprocess.Popen[bytes]:
         settings = self._settings
-        return subprocess.Popen(
+        process = subprocess.Popen(
             [
                 sys.executable,
                 "-m",
@@ -56,11 +56,22 @@ class DesktopTTS:
                 settings.engine,
                 settings.piper_binary,
                 str(settings.piper_voice) if settings.piper_voice else "",
-                text,
+                str(settings.volume),
             ],
+            stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+        # Keep private text out of the operating system's process listing.
+        assert process.stdin is not None
+        try:
+            with process.stdin:
+                process.stdin.write(text[:600].encode("utf-8"))
+        except OSError:
+            process.kill()
+            process.wait(timeout=1)
+            raise
+        return process
 
 
 class AudioOut:
@@ -193,6 +204,9 @@ class AudioOut:
 
     def _start_speech(self) -> None:
         if self._notice is not None:
+            if self._notice.earcon == "listening":
+                self._notice = None
+                return
             try:
                 self._speech = self._tts.speak(self._notice.text)
             except OSError:
@@ -220,7 +234,8 @@ class AudioOut:
         self._retired = [process for process in self._retired if process.poll() is None]
         if self._notice is None:
             return
-        if t_ms - self._started_ms > 10000:
+        timeout = 35000 if self._notice.severity == Severity.INFO else 10000
+        if t_ms - self._started_ms > timeout:
             if self._stream is None:
                 self._speech_failure()
                 self.stop()
