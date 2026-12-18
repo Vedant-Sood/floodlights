@@ -4,6 +4,7 @@ Wave 1 code and the integrated replay are ready for review. The release
 verification gates remain open because real-world input, acoustic devices and
 target hardware were unavailable.
 
+The last validated code commit is `8b7a34ab732738ca7aecb3d57b7565383cf8d58ab1d0fc5ec00317f8d7b67ef6`.
 Resume from the latest tested repository commit. Reconcile the working tree
 and `docs/CAPABILITIES.md`, then run:
 

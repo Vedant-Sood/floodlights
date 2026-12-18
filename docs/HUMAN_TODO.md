@@ -1,6 +1,6 @@
 # Needs a human
 
-- [ ] Verify GitHub's Linux and Windows matrix after the push.
+- [x] Verify GitHub's Linux and Windows matrix. [Run](https://github.com/Vedant-Sood/floodlights/actions/runs/50270461084)
 - [ ] Record and label consented real walking clips for later evaluation.
 - [ ] Test announcements and controls with blind and low-vision users.
 - [ ] Configure Google Maps Platform when online directions are implemented.

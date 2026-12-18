@@ -10,7 +10,7 @@ Tier C is not evaluated.
 
 | Capability | Status | Files and evidence | Limit and remaining check |
 |---|---|---|---|
-| Bootstrap, configuration and desktop CLI | VERIFIED_SYNTHETIC | `cli.py`, `config.py`, `noxfile.py`, `tests/test_bootstrap.py` | Confirm the GitHub Actions OS/Python matrix and native device setup. |
+| Bootstrap, configuration and desktop CLI | VERIFIED_SYNTHETIC | `cli.py`, `config.py`, `noxfile.py`, `tests/test_bootstrap.py` | [GitHub Actions passed all four jobs](https://github.com/Vedant-Sood/floodlights/actions/runs/50270461084). Native device setup remains unverified. |
 | Local file capture and replay | VERIFIED_SYNTHETIC | `io/frame_source.py`, `io/audio_source.py`, `tests/test_sources.py::test_deterministic_replay`, Tier B demo | Fixed-rate video replay and 16 kHz WAV. Test live devices, different clocks and unplug/reconnect. |
 | Live webcam and microphone | IMPLEMENTED_UNVERIFIED | OpenCV and PortAudio source adapters | Test hardware and long-running timing on Linux and Windows. |
 | Priority, phrasing and deduplication | VERIFIED_SYNTHETIC | `core/arbiter.py`, `core/phrasing.py`, `tests/test_alerts.py`, `tests/test_pipeline.py` | Simulated speech process preemption. Measure physical earcon preemption and warning lead time. |

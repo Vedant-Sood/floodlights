@@ -9,7 +9,7 @@ belong to Wave 2.
 - [x] Set up uv, Nox, Ruff, mypy, and the Linux/Windows CI matrix.
 - [x] Load validated YAML with environment overrides and local rotating logs. AT: tests/test_bootstrap.py::test_configuration_overrides
 - [x] Add desktop CLI, doctor and state files. AT: tests/test_bootstrap.py::test_cli_entrypoint
-- [ ] Confirm the full GitHub Actions matrix.
+- [x] Confirm the full GitHub Actions matrix. [Run](https://github.com/Vedant-Sood/floodlights/actions/runs/50270461084)
 
 ## M1 — Input
 

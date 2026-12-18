@@ -49,8 +49,8 @@ in [README](../README.md).
 
 `uv run --locked nox -s check` passed on Linux with Python 3.11.18 and
 Python 3.12.14. The final runs included Ruff, mypy and 39 passing tests. The
-Linux/Windows CI matrix is configured. Remote results and physical-device
-tests require separate verification.
+Linux/Windows GitHub Actions matrix passed on Python 3.11 and 3.12.
+[Verified CI run](https://github.com/Vedant-Sood/floodlights/actions/runs/50270461084). Physical device tests remain open.
 
 The generated replay measured the source tree in GitHub commit
 `68bd5cc60c2d88717a7aaa5e475f55622291dc51a3e259d47bd2f130c41c004a` on

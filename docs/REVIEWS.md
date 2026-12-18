@@ -24,4 +24,5 @@
 - The first hosted CI run failed before tests because checkout v4 could not
   fetch the SHA-256 event revision. The workflow uses checkout v6, which
   negotiates Git's object format, and checks the fetched event ref against
-  the expected commit before running tests.
+  the expected commit before running tests. All four Ubuntu/Windows and
+  Python 3.11/3.12 jobs passed after this change.
