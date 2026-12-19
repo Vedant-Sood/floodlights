@@ -66,3 +66,12 @@ installation, CI definition, existing reports, documentation and tests.
 The existing benchmark and soak JSON both identify revision `843779a`,
 which is absent from the current main history. Attribution to `68bd5cc`
 cannot be established from those files. Keep them as historical evidence.
+
+## ALSA capture fallback on 3fe1653
+
+Reproduced invalid sample rate with simulated devices. Retried formats on
+the selected input only, preserving 100 ms reads and 16 kHz mono model input.
+Locked Nox passed 58 tests on Linux Python 3.11 including native 16 kHz,
+48 kHz mono, 44.1 kHz stereo, alias rejection, overlap and busy input.
+Physical capture, timing, stereo phase cancellation and the reported camera
+loss remain unverified. ALSA can print initial format errors during negotiation.

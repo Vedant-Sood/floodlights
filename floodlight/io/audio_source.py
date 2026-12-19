@@ -46,21 +46,65 @@ def wav(path: Path, stop: Event, replay: ReplayClock | None = None) -> Iterator[
         yield AudioWindow(t_ms + (replay.start_ms if replay else 0), sample)
 
 
+def _mono16(blocks: Iterable[NDArray[np.float32]], rate: int) -> Iterator[NDArray[np.float32]]:
+    """Convert 100 ms blocks, retaining filter history across reads."""
+    if rate == SAMPLE_RATE:
+        yield from blocks
+        return
+    # Low-pass before decimation. A 2 ms group delay leaves the watchdog
+    # cadence unchanged. Each read spans an integral number of output samples.
+    half = rate // 500
+    taps = np.sinc(np.arange(-half, half + 1) * 14400 / rate) * np.hamming(2 * half + 1)
+    kernel = (taps / taps.sum()).astype(np.float32)
+    history = np.zeros(2 * half, dtype=np.float32)
+    positions = np.arange(SAMPLE_RATE // 10) * rate / SAMPLE_RATE
+    grid = np.arange(rate // 10)
+    for block in blocks:
+        data = np.concatenate((history, block))
+        history = data[-2 * half :].copy()
+        filtered = np.convolve(data, kernel, mode="valid")
+        yield np.interp(positions, grid, filtered).astype(np.float32)
+
+
 def microphone(device: int | str | None, clock: Clock, stop: Event) -> Iterator[AudioWindow]:
     """Yield live mono windows timestamped with the monotonic clock."""
-
     import sounddevice as sd
 
-    def blocks(stream: sd.InputStream) -> Iterator[NDArray[np.float32]]:
-        # Short reads let the watchdog distinguish capture from inference stalls.
+    def formats() -> Iterator[tuple[int, int]]:
+        yield SAMPLE_RATE, 1
+        info = sd.query_devices(device, "input")
+        native = int(info["default_samplerate"])
+        for rate in dict.fromkeys((native, 48000, 44100, SAMPLE_RATE)):
+            if not SAMPLE_RATE <= rate <= 192000 or rate % 10:
+                continue
+            if rate != SAMPLE_RATE:
+                yield rate, 1
+            if info["max_input_channels"] >= 2:
+                yield rate, 2
+
+    def blocks(stream: sd.InputStream, rate: int) -> Iterator[NDArray[np.float32]]:
         while not stop.is_set():
-            samples, overflowed = stream.read(1600)
+            samples, overflowed = stream.read(rate // 10)
             if overflowed:
                 raise OSError("Microphone input overflow.")
-            yield np.asarray(samples[:, 0], dtype=np.float32)
+            yield np.mean(samples, axis=1, dtype=np.float32)
 
-    with sd.InputStream(
-        device=device, channels=1, samplerate=SAMPLE_RATE, dtype="float32", blocksize=1600
-    ) as stream:
-        for _, sample in windows(blocks(stream)):
-            yield AudioWindow(clock(), sample)
+    for rate, channels in formats():
+        try:
+            stream = sd.InputStream(
+                device=device,
+                channels=channels,
+                samplerate=rate,
+                dtype="float32",
+                blocksize=rate // 10,
+            )
+        except sd.PortAudioError as error:
+            # Only retry paInvalidSampleRate and paInvalidChannelCount.
+            if len(error.args) < 2 or error.args[1] not in (-9997, -9998):
+                raise
+            continue
+        with stream:
+            for _, sample in windows(_mono16(blocks(stream, rate), rate)):
+                yield AudioWindow(clock(), sample)
+        return
+    raise OSError("No supported microphone rate or channel count. Try another --mic input.")
