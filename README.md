@@ -62,3 +62,7 @@ uv run --locked floodlight nav --route examples/practice.json --gps examples/pra
 
 Start the integrated application with `uv run --locked floodlight run --interactive`.
 Type `help` for commands. People recognition and online maps default off.
+
+## Perception review
+
+See [the Phase 2.1 checks](docs/PERCEPTION.md) before hardware evaluation.

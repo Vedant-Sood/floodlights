@@ -147,3 +147,11 @@ help, status and next turn. The cloud host lacks audio hardware. The CLI
 probe failed explicitly there as expected. The reported quiet microphone,
 seated person and chair misses still require supervised device investigation.
 No detection thresholds, model weights or collision rules changed.
+
+## Phase 2.1 perception review
+
+Verified detector input against the export card and two generated chairs.
+Inspect-view produced chair labels then obstacle candidates on generated
+MJPEG. Reviewed crowd suppression, motion, time gaps, clipped inputs, no
+signal interpretation and the separation of rule candidates from playback.
+The inspection tool is diagnostic only. See PERCEPTION.md for limits.

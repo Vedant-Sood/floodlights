@@ -38,7 +38,10 @@ class Phraser:
         if hazard.kind == HazardKind.SIGNAL_STATE:
             phrase = self.text["signal_state"].format(state=hazard.detail)
         else:
-            parts = [self.text[hazard.kind.value]]
+            label = hazard.kind.value
+            if hazard.kind == HazardKind.OBSTACLE and hazard.detail in {"person", "chair"}:
+                label = "obstacle_" + hazard.detail
+            parts = [self.text[label]]
             if hazard.bearing_deg is not None:
                 if self.directions == "side":
                     side = (

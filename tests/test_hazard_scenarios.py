@@ -220,3 +220,19 @@ def test_signal_diagnostics_never_announce_color(caplog):
         for i in range(4):
             assert not worker.process(Frame(i * 100, image, "test"))[0]
     assert "color candidate: green" in caplog.text
+
+
+@pytest.mark.parametrize("label", ["person", "chair"])
+def test_persistent_center_obstruction(label):
+    from floodlight.core.phrasing import Phraser
+    from floodlight.messages import messages
+
+    box = (0.31, 0.25, 0.7, 0.85)
+    result = _run_scenario(label, [[box]] * 6)
+    assert result and all(h.kind == HazardKind.OBSTACLE for h in result)
+    assert all(h.ttc_s is None and h.severity == Severity.WARNING for h in result)
+    assert result[0].t_ms >= 300
+    assert label in Phraser(messages()).announcement(result[0]).text.lower()
+    assert not _run_scenario(label, [[box]] * 3)
+    assert not _run_scenario(label, [[(0.05, 0.25, 0.26, 0.85)]] * 6)
+    assert not _run_scenario(label, [[box], [], [], [], [], [box], [box], [box]])
