@@ -26,6 +26,9 @@
   negotiates Git's object format, and checks the fetched event ref against
   the expected commit before running tests. All four Ubuntu/Windows and
   Python 3.11/3.12 jobs passed after this change.
+- A later PR run raced with the PR merge, so its synthetic
+  `refs/pull/.../merge` ref was unavailable by checkout time. PR jobs now
+  check out and verify the immutable PR head SHA; push jobs use `github.sha`.
 
 ## Independent Wave 1 pass
 

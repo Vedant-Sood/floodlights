@@ -13,13 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify the event revision
+        env:
+          EXPECTED_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: pwsh
         run: |
           $revision = (git rev-parse HEAD).Trim()
-          if ($LASTEXITCODE -ne 0 -or $revision -ne $env:GITHUB_SHA) {
+          if ($LASTEXITCODE -ne 0 -or $revision -ne $env:EXPECTED_REVISION) {
             throw "Checkout revision does not match the triggering commit."
           }
       - uses: astral-sh/setup-uv@v6
