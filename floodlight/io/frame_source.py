@@ -1,6 +1,6 @@
 """Capture BGR frames from a webcam or replay a local video."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 from threading import Event
 
@@ -18,7 +18,7 @@ def frames(
     clock: Clock,
     stop: Event,
     replay: ReplayClock | None = None,
-) -> Iterator[Frame]:
+) -> Generator[Frame, None, None]:
     """Yield BGR frames stamped in monotonic or media-relative milliseconds."""
     live = isinstance(source, int)
     capture = cv2.VideoCapture(source if live else str(source))

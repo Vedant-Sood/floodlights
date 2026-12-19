@@ -16,3 +16,5 @@
 - D-014. Use system Tesseract through bounded local pipes for optional OCR. This desktop exception avoids another model download and requires separate mobile review.
 - D-015. Use successful 100 ms reads to monitor live capture separately from completed model windows. Keep the 500 ms stall limit and independent inference freshness checks.
 - D-016. Let one bounded voice request run off the command worker. Only the command worker acts on recognized text. A typed command cancels the pending voice result.
+
+- D-017. Use the pinned Nano export input contract and keep diagnostic observation separate from alert delivery. See PERCEPTION.md.

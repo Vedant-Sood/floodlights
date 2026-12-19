@@ -26,7 +26,7 @@ class Session:
         return [self.result]
 
 
-def test_detector_rgb_letterbox_coordinate_restore_and_threshold():
+def test_detector_bgr_letterbox_coordinate_restore_and_threshold():
     output = np.zeros((1, 3549, 85), dtype=np.float32)
     index = 10 * 52 + 21
     output[0, index, :5] = [0, 0, np.log(5.2), np.log(2.6), 0.9]
@@ -37,12 +37,9 @@ def test_detector_rgb_letterbox_coordinate_restore_and_threshold():
     image[:] = [12, 45, 197]
     result = model(Frame(10, image, "test"))
     assert session.tensor.shape == (1, 3, 416, 416)
-    mean = np.asarray([0.485, 0.456, 0.406])
-    std = np.asarray([0.229, 0.224, 0.225])
-    assert session.tensor[0, :, 5, 5] == pytest.approx(
-        (np.asarray([197, 45, 12]) / 255 - mean) / std
-    )
-    assert session.tensor[0, :, 400, 5] == pytest.approx((114 / 255 - mean) / std)
+    assert session.tensor.dtype == np.float32
+    assert session.tensor[0, :, 5, 5].tolist() == [12, 45, 197]
+    assert session.tensor[0, :, 400, 5].tolist() == [114, 114, 114]
     assert len(result) == 1 and result[0].label == "car"
     assert result[0].box_xyxy == pytest.approx((0.35384615, 0.33461538, 0.45384615, 0.43461538))
     output[0, index, 7] = 0.1
@@ -84,12 +81,9 @@ def test_yamnet_rejects_incompatible_output():
         classifier(wave, 960)
 
 
-def test_detector_lookup_matches_rgb_normalization():
+def test_detector_preserves_all_bgr_values():
     session = Session([1, 3, 416, 416], np.zeros((1, 3549, 85), np.float32))
     detector = YoloX(session, {0: "person"}, {"person": 0.4})
     image = np.random.default_rng(7).integers(0, 256, (416, 416, 3), dtype=np.uint8)
     detector(Frame(0, image, "generated"))
-    expected = (
-        image[:, :, ::-1].astype(np.float32) / 255 - np.array([0.485, 0.456, 0.406], np.float32)
-    ) / np.array([0.229, 0.224, 0.225], np.float32)
-    np.testing.assert_array_equal(session.tensor[0], expected.transpose(2, 0, 1))
+    np.testing.assert_array_equal(session.tensor[0], image.astype(np.float32).transpose(2, 0, 1))

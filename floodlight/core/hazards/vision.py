@@ -86,6 +86,23 @@ def closing_course(
     return ttc
 
 
+def persistent_obstruction(track: Track, rules: VisionRules) -> bool:
+    """Require sustained large center coverage without inferring pose or range."""
+    history = track.history
+    if len(history) < 4 or history[-1][0] - history[0][0] < 300:
+        return False
+    if any(not 0 < b[0] - a[0] <= 350 for a, b in pairwise(history)):
+        return False
+    return all(
+        x1 <= 0.5 <= x2
+        and x2 - x1 >= 0.18
+        and y2 >= 0.72
+        and y2 - y1 >= 0.23
+        and in_corridor((x1 + x2) / 2, y2, rules.corridor_near, rules.corridor_far)
+        for _, (x1, y1, x2, y2) in history
+    )
+
+
 class VisionHazards:
     def __init__(self, rules: VisionRules, heights: Mapping[str, tuple[float, float]]) -> None:
         self._rules = rules
@@ -152,18 +169,28 @@ class VisionHazards:
             kind = HazardKind.VEHICLE_NEAR
             if corridor and low is not None and low < 1.2:
                 severity = Severity.CRITICAL
-        elif track.label == "person":
-            if not corridor or ttc is None or ttc >= 2.5:
-                return None
+        elif track.label == "person" and corridor and ttc is not None and ttc < 2.5:
             kind = HazardKind.PERSON_COLLISION
-        elif corridor and (
-            (low is not None and low < 3)
-            or (low is None and box[3] > 0.87 and box[3] - box[1] > 0.15)
+        elif (
+            track.label != "person"
+            and corridor
+            and (
+                (low is not None and low < 3)
+                or (low is None and box[3] > 0.87 and box[3] - box[1] > 0.15)
+            )
         ):
             if track.label in ANIMALS:
                 kind = HazardKind.ANIMAL
             if low is not None and low < 1.2:
                 severity = Severity.CRITICAL
+        elif (
+            track.label in {"person", "chair"}
+            and camera_stable
+            and persistent_obstruction(track, rules)
+        ):
+            # A seated or partially visible person may not match a standing
+            # height estimate. Report only the apparent obstruction.
+            dist, ttc = None, None
         else:
             return None
         return Hazard(
@@ -176,8 +203,12 @@ class VisionHazards:
             "vision",
             track.track_id,
             frame.t_ms,
+            detail=track.label
+            if kind == HazardKind.OBSTACLE and track.label in {"person", "chair"}
+            else None,
             metric_distance=(
-                estimate.quality == "calibrated"
+                dist is not None
+                and estimate.quality == "calibrated"
                 and self._heights.get(track.label) is not None
                 and estimate.upper_m is not None
                 and estimate.lower_m is not None

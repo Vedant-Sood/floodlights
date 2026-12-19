@@ -592,5 +592,58 @@ def nav(
         stop.set()
 
 
+@app.command("inspect-view")
+def inspect_view(
+    video: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
+    camera: int | None = None,
+    config: Path | None = None,
+    max_seconds: Annotated[float, typer.Option(min=1, max=120)] = 10,
+) -> None:
+    """Show detector output and rule candidates. No live alerts or recording."""
+    from threading import Event
+
+    from floodlight.app import model_processors, quality
+    from floodlight.io.frame_source import frames
+    from floodlight.io.replay import ReplayClock
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    protect_offline_process()
+    if video and camera is not None:
+        raise typer.BadParameter("Choose either video or camera.")
+    settings = _settings(config)
+    typer.echo("Diagnostic only. Live assistance inactive. Scores are uncalibrated.")
+    observer = Assistant(settings, Navigation(), None, False, True)
+    try:
+        process = model_processors(settings, model_cache(), assistant=observer).vision()
+        start = monotonic_ms()
+        source = video if video else (camera if camera is not None else settings.camera.source)
+        stream = frames(
+            source, settings.camera, monotonic_ms, Event(), ReplayClock(start, monotonic_ms)
+        )
+        last = -1000
+        try:
+            for frame in stream:
+                if monotonic_ms() - start >= 1000 * max_seconds:
+                    break
+                hazards, _ = process(frame)
+                if frame.t_ms - last < 500:
+                    continue
+                last = frame.t_ms
+                snapshot = observer.scene
+                issue = quality(frame.image)
+                if issue or not snapshot or snapshot[0].t_ms != frame.t_ms:
+                    typer.echo(f"Unable to assess ({issue or 'expired frame'}).")
+                    continue
+                labels = ", ".join(f"{d.label} {d.score:.2f}" for d in snapshot[1]) or "none"
+                rules = ", ".join(h.kind.value for h in hazards) or "none"
+                typer.echo(f"Detected {labels} | rule candidates {rules}")
+        finally:
+            stream.close()
+    except Exception as error:
+        typer.echo("Diagnostic failed. Verify the detector model and camera or video.", err=True)
+        raise typer.Exit(1) from error
+
+
 if __name__ == "__main__":
     app()

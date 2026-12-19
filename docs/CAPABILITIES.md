@@ -62,3 +62,9 @@ cli.py are covered by tests/test_interactive_input.py, tests/test_mic_rates.py
 and tests/test_pipeline.py. Checks use simulated streams, controlled delays,
 generated video and the saved GPX example. Live input, device recovery and
 delivered alert timing on the reported laptop remain unverified.
+
+Phase 2.1 VERIFIED_SYNTHETIC on Linux. models/adapters/detector.py and
+core/hazards/vision.py have regression coverage in test_model_adapters.py
+and test_persistent_center_obstruction. examples/check_chair.py executes
+YOLOX Nano FP32 on ORT CPU. Human posture, field accuracy and acoustic
+delivery are unverified. See PERCEPTION.md.
