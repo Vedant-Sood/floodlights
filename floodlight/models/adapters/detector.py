@@ -27,6 +27,10 @@ class YoloX:
         self._size = size
         self._mean = np.asarray((0.485, 0.456, 0.406), dtype=np.float32)
         self._std = np.asarray((0.229, 0.224, 0.225), dtype=np.float32)
+        # Each channel has only 256 possible values. Preserve the exact
+        # training normalization while avoiding float image temporaries.
+        values = np.arange(256, dtype=np.float32).reshape(1, 256, 1)
+        self._lookup = (values / 255 - self._mean) / self._std
         selected = sorted(labels)
         self._ids = np.asarray(selected, dtype=np.int32)
         self._labels = labels
@@ -44,12 +48,10 @@ class YoloX:
         scale = min(self._size / width, self._size / height)
         target = max(1, int(width * scale)), max(1, int(height * scale))
         rgb = cv2.cvtColor(cv2.resize(frame.image, target), cv2.COLOR_BGR2RGB)
-        padded = np.full((self._size, self._size, 3), 114, dtype=np.float32)
-        padded[: target[1], : target[0]] = rgb
-        pixels = (padded / 255 - self._mean) / self._std
-        output = self._session.run(
-            None, {self._name: np.ascontiguousarray(pixels.transpose(2, 0, 1)[None])}
-        )[0][0]
+        pixels = np.empty((1, 3, self._size, self._size), dtype=np.float32)
+        pixels[0] = self._lookup[0, 114, :, None, None]
+        pixels[0, :, : target[1], : target[0]] = cv2.LUT(rgb, self._lookup).transpose(2, 0, 1)
+        output = self._session.run(None, {self._name: pixels})[0][0]
         if output.shape != (len(self._grid), 85) or not np.isfinite(output).all():
             raise ValueError("Invalid YOLOX model output.")
         class_scores = output[:, 4:5] * output[:, 5 + self._ids]

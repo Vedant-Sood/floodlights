@@ -76,3 +76,5 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 
 - Baseline `286a322` passed `uv run --locked nox -s check` on Linux Python 3.11 and 3.12 (39 tests each). All three pinned models downloaded and verified. Physical devices remain unavailable.
 - Final locked Nox checks passed on both Linux interpreters (54 tests each). Verified model hashes, generated CLI replay, demo, benchmark, bounded soak and expected no-device errors. Next measure physical delivery and validate stale-result rates on the reference hardware.
+
+- ALSA follow-up on 3fe1653. Locked Nox passed 61 tests. Retest physical device capture, camera startup and critical playback on Linux. See REVIEWS.md.

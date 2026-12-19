@@ -75,3 +75,15 @@ Locked Nox passed 58 tests on Linux Python 3.11 including native 16 kHz,
 48 kHz mono, 44.1 kHz stereo, alias rejection, overlap and busy input.
 Physical capture, timing, stereo phase cancellation and the reported camera
 loss remain unverified. ALSA can print initial format errors during negotiation.
+
+## Speech pacing and CPU follow-up
+
+Default speech runs at 150 words/minute. Linux auto uses a cancellable
+eSpeak NG process when available without a configured Piper voice. Tokens
+are passed through stdin. Earcons use the reported output rate. A tone failure
+does not establish speech failure. The CLI continues mirroring notices to text.
+The detector normalizes pixels via a lookup table and CPU workers disable idle
+spinning. The model, input resolution and thresholds are unchanged. Locked Nox
+passed 61 tests on Linux Python 3.11 including identical detector tensors,
+simulated speaker rate, speech arguments and critical interruption.
+No physical speech, latency, phone or accuracy claim.

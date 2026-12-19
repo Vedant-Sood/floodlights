@@ -30,7 +30,8 @@ class Audio(BaseModel):
 
 class Speech(BaseModel):
     engine: Literal["auto", "pyttsx3", "piper", "null"] = "auto"
-    rate_wpm: Annotated[int, Field(ge=50, le=400)] = 190
+    rate_wpm: Annotated[int, Field(ge=50, le=400)] = 150
+    volume: Annotated[float, Field(ge=0.1, le=1)] = 0.85
     units: Literal["meters", "steps"] = "meters"
     directions: Literal["clock", "side"] = "clock"
     step_length_m: Annotated[float, Field(gt=0)] = 0.7

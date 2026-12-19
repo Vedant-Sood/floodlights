@@ -1,6 +1,6 @@
 camera: {source: 0, width: 640, height: 360, fps: 15, hfov_deg: 70, height_m: 1.2, pitch_deg: 0}
 audio: {input: default, sample_rate: 16000, output: default, stereo_pan: true, indoors: false}
-speech: {engine: auto, rate_wpm: 190, units: meters, step_length_m: 0.7}
+speech: {engine: auto, rate_wpm: 150, units: meters, step_length_m: 0.7}
 hazards:
   corridor: {width_frac_near: 0.5, width_frac_far: 0.2}
   ttc_critical_s: 3.0

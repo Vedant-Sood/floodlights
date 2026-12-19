@@ -15,6 +15,8 @@ def open_session(model_path: Path, providers: Sequence[str], threads: int) -> or
     options = ort.SessionOptions()
     options.intra_op_num_threads = threads
     options.inter_op_num_threads = 1
+    # Release idle CPU time to audio capture and other model workers.
+    options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     # DirectML requires sequential execution and disabled memory pattern caching.
     options.enable_mem_pattern = False
