@@ -92,6 +92,7 @@ class Announcement:
     expires_ms: int
     capture_ms: int | None = None
     distance_m: float | None = None
+    displayed: bool = False
 
 
 @dataclass(frozen=True, slots=True)

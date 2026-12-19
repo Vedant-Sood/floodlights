@@ -20,9 +20,15 @@ class SignalHealth:
             self.bad_since_ms = t_ms if quality is not None else None
         self.bad_kind = quality
 
-    def issue(self, t_ms: int, lost: str, *, stall_ms: int, quality_ms: int) -> str | None:
+    def issue(
+        self, t_ms: int, lost: str, *, stall_ms: int, quality_ms: int, read_ms: int | None = None
+    ) -> str | None:
         """Return the highest-priority input failure."""
         last = self.start_ms if self.last_ms is None else self.last_ms
+        # A successful capture block is evidence of stream activity only.
+        # Keep window timestamps separate for quality and model freshness.
+        if read_ms is not None and read_ms <= t_ms:
+            last = max(last, read_ms)
         if t_ms - last > stall_ms:
             return lost
         if self.bad_since_ms is not None and t_ms - self.bad_since_ms >= quality_ms:

@@ -135,11 +135,68 @@ def doctor(config: Path | None = None, tone: bool = False, probe_camera: bool = 
         typer.echo(f"Audio device discovery or tone failed ({type(error).__name__}).", err=True)
 
 
+@app.command("mic-test")
+def mic_test(mic: str | None = None, config: Path | None = None) -> None:
+    """Test the live capture adapter without opening the camera or storing sound."""
+    from contextlib import closing
+    from threading import Event, Thread
+
+    from floodlight.core.hazards.audio import loudness_db
+    from floodlight.io.audio_source import microphone
+
+    protect_offline_process()
+    name = mic if mic is not None else _settings(config).audio.input
+    device = None if name == "default" else int(name) if name.isdecimal() else name
+    stop = Event()
+    levels: list[float] = []
+    errors: list[str] = []
+    formats: list[tuple[int, int]] = []
+
+    def opened(stamp: int, rate: int, channels: int) -> None:
+        if not formats:
+            formats.append((rate, channels))
+
+    def measure() -> None:
+        try:
+            with closing(microphone(device, monotonic_ms, stop, on_read=opened)) as source:
+                for window in source:
+                    levels.append(loudness_db(window.pcm16k))
+                    if len(levels) == 7:
+                        break
+        except Exception as error:
+            code = error.args[1] if len(error.args) > 1 and isinstance(error.args[1], int) else None
+            errors.append(type(error).__name__ + (f" ({code})" if code is not None else ""))
+
+    typer.echo("Speak for four seconds. Testing audio input only.")
+    thread = Thread(target=measure, daemon=True)
+    thread.start()
+    try:
+        thread.join(timeout=8)
+    finally:
+        stop.set()
+    if thread.is_alive() or errors or len(levels) != 7:
+        reason = errors[0] if errors else "capture timed out or stopped"
+        typer.echo(
+            f"Microphone test failed ({reason}). Check permissions and try another --mic.", err=True
+        )
+        raise typer.Exit(1)
+    rate, channels = formats[0]
+    typer.echo(f"Input {rate} Hz, {channels} channel(s). Window levels in dBFS")
+    typer.echo(" ".join(f"{level:.1f}" for level in levels))
+    if max(levels) < -85:
+        typer.echo("Very quiet input. Check mute, volume and selected device.", err=True)
+        raise typer.Exit(1)
+
+
 @app.command()
 def run(
     camera: int | None = None,
     video: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
     mic: str | None = None,
+    no_mic: Annotated[
+        bool,
+        typer.Option("--no-mic", help="Disable microphone, sound detection and voice commands."),
+    ] = False,
     audio: Annotated[Path | None, typer.Option(exists=True, dir_okay=False)] = None,
     max_seconds: Annotated[float, typer.Option(min=0.1, max=3600.0)] = 60,
     config: Path | None = None,
@@ -164,6 +221,8 @@ def run(
 
     if camera is not None and video is not None:
         raise typer.BadParameter("Choose --camera or --video.")
+    if no_mic and (mic is not None or audio is not None):
+        raise typer.BadParameter("Use --no-mic without --mic or --audio.")
     if mic is not None and audio is not None:
         raise typer.BadParameter("Choose --mic or --audio.")
     settings = _settings(config)
@@ -172,7 +231,7 @@ def run(
     enabled = interactive or any((route, gps, latlon, port, settings.people.enabled))
     store = _unlock(passphrase) if settings.people.enabled else None
     configure_logging()
-    required = ["detector", "audio"]
+    required = ["detector"] if no_mic else ["detector", "audio"]
     if settings.hazards.terrain.enabled:
         required.append("depth")
     manifest = registry()
@@ -203,6 +262,7 @@ def run(
                     "Check saved route and choose one valid location source."
                 ) from error
             assistant = Assistant(settings, nav, store, interactive, bool(video or audio or gps))
+            assistant.display = emit
             if enroll_name:
                 assistant.commands.put("enroll " + enroll_name)
         processors = model_processors(settings, model_cache(), assistant=assistant)
@@ -211,6 +271,7 @@ def run(
             if video is not None
             else (camera if camera is not None else settings.camera.source),
             audio if audio is not None else mic_source,
+            no_mic=no_mic,
         )
         pipeline = DesktopPipeline(
             settings, sources, processors, output, monotonic_ms, assistant=assistant

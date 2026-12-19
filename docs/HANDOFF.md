@@ -44,3 +44,10 @@ changes since that baseline. Repeat the locked checks above, then run
 `uv run --locked floodlight bench --max-seconds 8 --report reports/local-bench.json`
 on the reference hardware. Inspect stale counts and measure physical alert
 onset separately. Do not infer delivery from desktop dispatch.
+
+## Interactive input follow-up
+
+On the affected laptop, start with the default mic-test and compare an
+explicit input. Check typed status and describe with --no-mic and then
+with live capture. See [device checks](DEVICE_TESTS.md). Keep the stationary
+object reports separate from microphone diagnosis.

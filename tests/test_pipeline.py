@@ -189,3 +189,43 @@ def test_replay_stall_does_not_blame_live_devices():
     issues = pipeline._issues(Watchdog(0), 2000)
     assert issues["camera"].message_id == "video_replay_lost"
     assert issues["microphone"].message_id == "audio_replay_lost"
+
+
+def test_recent_reads_do_not_hide_stale_model_or_muted_input():
+    from floodlight.workers.watchdog import Watchdog
+
+    pipeline = DesktopPipeline(
+        Settings(),
+        Inputs(0, None),
+        Processors(lambda: None, None, lambda: None),
+        TestOutput(),
+        monotonic_ms,
+    )
+    watchdog = Watchdog(0)
+    watchdog.microphone.observe(1000)
+    pipeline._read_block(1900, 48000, 1)
+    issues = pipeline._issues(watchdog, 2000)
+    assert "microphone" not in issues
+    assert issues["Audio model"].message_id == "stale"
+    assert pipeline._issues(watchdog, 2401)["microphone"].message_id == "mic_lost"
+    watchdog.microphone.observe(2500, "mic_quiet")
+    pipeline._read_block(7500, 48000, 1)
+    assert pipeline._issues(watchdog, 7500)["microphone"].message_id == "mic_quiet"
+    watchdog.microphone.observe(7600)
+    assert "microphone" not in pipeline._issues(watchdog, 7600)
+
+
+def test_no_mic_skips_capture_and_classification():
+    output = TestOutput()
+    pipeline = DesktopPipeline(
+        Settings(),
+        Inputs(0, None, no_mic=True),
+        Processors(lambda: None, None, lambda: None),
+        output,
+        monotonic_ms,
+        lambda *_: iter(()),
+    )
+    asyncio.run(pipeline.run(0.1))
+    assert pipeline._mic.thread is None and pipeline._sound.thread is None
+    assert "Microphone disabled" in output.events[0].text
+    assert all("Floodlight ready" not in event.text for event in output.events)

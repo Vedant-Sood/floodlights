@@ -53,3 +53,12 @@ Linux x86-64, Python 3.11 and 3.12. Tests below are in
 | M10 scene and reading | VERIFIED_SYNTHETIC | core/scene.py, workers/assistant.py and models/adapters/commands.py. test_generated_text, test_router_uncertainty_and_controls and generated replay with Tesseract 5.5.0 | Real signs, framing, lighting, spoken delivery and OCR errors |
 
 Tier C NOT EVALUATED for all rows. No target hardware or real-input claim.
+
+## Interactive input follow-up
+
+VERIFIED_SYNTHETIC on Linux with Python 3.11 and 3.12. The microphone and
+keyboard changes in io/audio_source.py, workers/assistant.py, app.py and
+cli.py are covered by tests/test_interactive_input.py, tests/test_mic_rates.py
+and tests/test_pipeline.py. Checks use simulated streams, controlled delays,
+generated video and the saved GPX example. Live input, device recovery and
+delivered alert timing on the reported laptop remain unverified.

@@ -174,7 +174,8 @@ class AudioOut:
     def start(self, notice: Announcement, t_ms: int) -> None:
         """Interrupt active playback, start the earcon, and queue speech."""
         self.stop()
-        self._emit(notice.text)
+        if not notice.displayed:
+            self._emit(notice.text)
         self._notice = notice
         self._started_ms = t_ms
         self.earcon_started_ms = None

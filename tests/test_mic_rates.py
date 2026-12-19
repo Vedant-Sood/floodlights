@@ -72,3 +72,19 @@ def test_busy_input(monkeypatch):
     )
     with pytest.raises(PortAudioError, match="busy"):
         next(microphone(12, lambda: 0, Event()))
+
+
+def test_capture_health_observes_short_reads(monkeypatch):
+    from contextlib import nullcontext
+    from unittest.mock import Mock
+
+    stream = Mock()
+    stream.read.return_value = (np.ones((1600, 1), np.float32), False)
+    monkeypatch.setitem(
+        sys.modules, "sounddevice", SimpleNamespace(InputStream=lambda **kw: nullcontext(stream))
+    )
+    readings = []
+    source = microphone(None, lambda: 1000, Event(), on_read=lambda *args: readings.append(args))
+    next(source)
+    source.close()
+    assert readings == [(1000, 16000, 1)] * 10

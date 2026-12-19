@@ -187,7 +187,7 @@ def test_voice_window_routing_and_confirmation_boundary(monkeypatch):
             worker.audio.put(AudioWindow(1000 + 480 * i, pcm))
         return False
 
-    monkeypatch.setattr(worker.interrupt, "wait", capture)
+    monkeypatch.setattr(worker.voice_cancel, "wait", capture)
 
     def recognize(pcm):
         assert pcm[::7680].tolist() == list(range(1, 10))
@@ -195,11 +195,15 @@ def test_voice_window_routing_and_confirmation_boundary(monkeypatch):
 
     monkeypatch.setattr(assistant, "transcribe", recognize)
     assert not worker.handle("listen")
+    worker.voice.join(timeout=2)
+    assert not worker._voice_reply(*worker.spoken.drain()[0])
     notices = worker.replies.drain()
     assert notices[0].earcon == "listening"
     assert notices[1].earcon == "ack" and "offline" in notices[1].text
     monkeypatch.setattr(assistant, "transcribe", lambda _: "confirm")
-    assert "keyboard" in worker.handle("listen")
+    assert not worker.handle("listen")
+    worker.voice.join(timeout=2)
+    assert "keyboard" in worker._voice_reply(*worker.spoken.drain()[0])
     assert not worker.listening
 
 
@@ -278,6 +282,8 @@ def test_partial_first_hop_preserves_command_start(monkeypatch):
         assert np.all(pcm[:3200] == 1) and np.all(pcm[3200:] == 0)
         return "help"
 
-    monkeypatch.setattr(worker.interrupt, "wait", capture)
+    monkeypatch.setattr(worker.voice_cancel, "wait", capture)
     monkeypatch.setattr(assistant, "transcribe", recognize)
     assert not worker.handle("listen")
+    worker.voice.join(timeout=2)
+    assert not worker._voice_reply(*worker.spoken.drain()[0])

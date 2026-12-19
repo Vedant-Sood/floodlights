@@ -130,3 +130,20 @@ resolution. No model or thresholds were changed. The current manifests total
 47,011,811 base bytes or 127,525,620 with optional files. This excludes the
 runtime, OCR data and platform dependencies. Power, sustained latency,
 accuracy, acoustic output, physical sensors and phone deployment remain open.
+
+## Interactive microphone and keyboard follow-up from b25d63a
+
+Reviewed live read activity versus model freshness, cancellation during
+recognition, typed confirmation, shutdown and output priority. A microphone
+failure or delayed voice result must not suppress typed status requests.
+The input probe reports levels and format without persisting samples.
+The no-microphone option explicitly announces loss of both sound features.
+Console replies remain distinct from spoken delivery. A long OCR operation
+or network request can still delay commands. Already running native inference
+may complete after cancellation but its reply is discarded.
+
+CLI replay with generated video, --no-mic and practice GPX accepted typed
+help, status and next turn. The cloud host lacks audio hardware. The CLI
+probe failed explicitly there as expected. The reported quiet microphone,
+seated person and chair misses still require supervised device investigation.
+No detection thresholds, model weights or collision rules changed.

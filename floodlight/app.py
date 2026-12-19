@@ -56,6 +56,7 @@ VisionResult = tuple[list[Hazard], tuple[Box, ...]]
 class Inputs:
     video: int | Path
     audio: int | str | Path | None
+    no_mic: bool = False
 
 
 @dataclass(frozen=True)
@@ -255,6 +256,7 @@ class DesktopPipeline:
         self._health = Health()
         self._stop = Event()
         self._camera_health: LatestBuffer[tuple[int, str | None]] = LatestBuffer(50)
+        self._last_read_ms: int | None = None
         self._mic_health: LatestBuffer[tuple[int, str | None]] = LatestBuffer(30)
         self._vision_boxes: LatestBuffer[tuple[int, tuple[Box, ...]]] = LatestBuffer()
         self._vision_results: LatestBuffer[tuple[Stages, list[Hazard]]] = LatestBuffer(12)
@@ -282,18 +284,21 @@ class DesktopPipeline:
             self._vision.status.fault
             and (self._processors.depth is None or self._depth.status.fault or self._throttle >= 3)
         )
-        sound_lost = self._mic.status.fault or self._sound.status.fault
+        sound_lost = self._inputs.no_mic or self._mic.status.fault or self._sound.status.fault
         return (vision_lost and sound_lost) or bool(getattr(self._output, "unavailable", False))
 
     def _frames(self, stop: Event, replay: ReplayClock) -> Iterator[Frame]:
         return frames(self._inputs.video, self._settings.camera, self._clock, stop, replay)
+
+    def _read_block(self, stamp: int, rate: int, channels: int) -> None:
+        self._last_read_ms = stamp
 
     def _audio_windows(self, stop: Event, replay: ReplayClock) -> Iterator[AudioWindow]:
         source = self._inputs.audio
         return (
             wav(source, stop, replay)
             if isinstance(source, Path)
-            else microphone(source, self._clock, stop)
+            else microphone(source, self._clock, stop, on_read=self._read_block)
         )
 
     def _capture_camera(self, replay: ReplayClock) -> None:
@@ -343,7 +348,7 @@ class DesktopPipeline:
             if self._assistant and self._assistant.listening:
                 self._assistant.audio.put(window)
             silent = loudness_db(window.pcm16k) < -85
-            self._mic_health.put((window.t_ms, "mic_lost" if silent else None))
+            self._mic_health.put((window.t_ms, "mic_quiet" if silent else None))
             self._mic.mark()
             if self._sound.inbox.put((self._clock(), window)):
                 self.timings.count("audio_queue_overflow")
@@ -459,7 +464,10 @@ class DesktopPipeline:
                 else watchdog.microphone.issue(
                     t_ms,
                     "mic_lost",
-                    stall_ms=500 if watchdog.microphone.last_ms is not None else 1450,
+                    stall_ms=500
+                    if watchdog.microphone.last_ms is not None or self._last_read_ms is not None
+                    else 1450,
+                    read_ms=self._last_read_ms,
                     quality_ms=5000,
                 )
             )
@@ -541,7 +549,12 @@ class DesktopPipeline:
         replay = ReplayClock(started, self._clock)
         watchdog = Watchdog(started)
         assistant = self._assistant
+        if assistant:
+            assistant.mic_available = False
+            assistant.keyboard_only = self._inputs.no_mic
         greeting = assistant.start() if assistant else ""
+        if self._inputs.no_mic:
+            greeting = self._text["mic_disabled"] + " " + greeting
         mode = (
             self._text["demo_inactive"]
             if self._demonstration
@@ -560,9 +573,12 @@ class DesktopPipeline:
         )
         self._output.start(start_notice, started)
         self._camera.launch(lambda: self._capture_camera(replay))
-        self._mic.launch(lambda: self._capture_microphone(replay))
+        if self._inputs.no_mic:
+            self._mic.mark(ended=True)
+        else:
+            self._mic.launch(lambda: self._capture_microphone(replay))
+            self._sound.launch(lambda: self._infer("audio", self._sound, self._build_sound))
         self._vision.launch(lambda: self._infer("vision", self._vision, self._build_vision))
-        self._sound.launch(lambda: self._infer("audio", self._sound, self._build_sound))
         if self._processors.depth is not None:
             self._depth.launch(lambda: self._infer("depth", self._depth, self._build_depth))
         recent_audio: deque[Hazard] = deque(maxlen=100)
@@ -592,6 +608,14 @@ class DesktopPipeline:
                     )
                     was_ready = ready
                     if assistant:
+                        assistant.mic_available = (
+                            not self._mic.status.ended
+                            and watchdog.microphone.last_ms is not None
+                            and (
+                                "microphone" not in issues
+                                or issues["microphone"].message_id == "mic_quiet"
+                            )
+                        )
                         assistant.available = (
                             watchdog.camera.bad_kind is None
                             and "camera" not in issues
@@ -605,6 +629,10 @@ class DesktopPipeline:
                             if ready or self._replay
                             else "Sensors starting."
                         )
+                        if self._inputs.no_mic:
+                            assistant.health = (
+                                assistant.health + " " if issues else ""
+                            ) + self._text["mic_disabled"]
                         if getattr(self._output, "unavailable", False):
                             assistant.health += " " + self._text["assistance_unavailable"]
                     if not live or issues:
@@ -661,6 +689,8 @@ class DesktopPipeline:
                     if not assistant.available:
                         self._arbiter.cancel_prefix("person:")
                     for reply in assistant.replies.drain():
+                        if reply.earcon == "listening" and reply.dedupe_key != assistant.voice_key:
+                            continue
                         if reply.dedupe_key.startswith("person:") and not assistant.available:
                             continue
                         if reply.dedupe_key.startswith("nav:") and not assistant.nav.guide:
@@ -669,9 +699,14 @@ class DesktopPipeline:
                 selected = self._arbiter.pop(now, self._output.severity)
                 if selected is not None:
                     if assistant:
+                        if (
+                            selected.earcon == "listening"
+                            and selected.dedupe_key != assistant.voice_key
+                        ):
+                            continue
                         assistant.last = selected
                     self._output.start(selected, now)
-                    if assistant and selected.earcon == "listening":
+                    if assistant and selected.dedupe_key == assistant.voice_key:
                         assistant.cued.set()
                     if selected.capture_ms is not None:
                         self.timings.record(

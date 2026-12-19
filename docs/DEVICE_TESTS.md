@@ -41,13 +41,13 @@ uv run --locked floodlight run --help
 uv run --locked nox -s check
 ```
 
-The full check runs Ruff, formatting checks, mypy and pytest. Expect 83
+The full check runs Ruff, formatting checks, mypy and pytest. Expect 93
 tests with Tesseract installed. The generated OCR test skips when the
 executable is missing. To identify an individual failing test, run one group.
 
 ```sh
 uv run --locked pytest -v -rs tests/test_bootstrap.py tests/test_sources.py
-uv run --locked pytest -v -rs tests/test_mic_rates.py tests/test_desktop_pacing.py tests/test_alerts.py
+uv run --locked pytest -v -rs tests/test_mic_rates.py tests/test_interactive_input.py tests/test_desktop_pacing.py tests/test_alerts.py
 uv run --locked pytest -v -rs tests/test_health.py tests/test_temporal_integrity.py tests/test_pipeline.py
 uv run --locked pytest -v -rs tests/test_model_runtime.py tests/test_model_adapters.py tests/test_hazard_scenarios.py
 uv run --locked pytest -v -rs tests/test_commands.py tests/test_navigation.py
@@ -86,33 +86,37 @@ wpctl status
 wpctl get-volume @DEFAULT_AUDIO_SOURCE@
 ```
 
-Choose an input ID from sounddevice. The examples use 12. IDs can change
-and do not correspond to wpctl node IDs. Speak during this bounded Bash
-check of the same input adapter used in the application. It prints only
-levels and sample counts. It saves no recording.
+Test the default first. Then substitute a current input ID from sounddevice
+for 12. PipeWire node IDs from wpctl are a different numbering system.
 
 ```sh
-MIC=12
-timeout 12s uv run --locked python - "$MIC" <<'PY'
-import sys
-from contextlib import closing
-from itertools import islice
-from threading import Event
-import numpy as np
-from floodlight.io.audio_source import microphone
-from floodlight.io.replay import monotonic_ms
-
-print("Speak for four seconds.", flush=True)
-with closing(microphone(int(sys.argv[1]), monotonic_ms, Event())) as stream:
-    for w in islice(stream, 7):
-        print(len(w.pcm16k), "samples, RMS", round(float(np.sqrt(np.mean(w.pcm16k**2))), 6))
-PY
+uv run --locked floodlight mic-test
+uv run --locked floodlight mic-test --mic 12
 ```
 
-Expect 15,360 samples per window and levels that vary with speech.
-An initial ALSA rate rejection can precede successful capture. Consistent
-zero levels, an exception or a timeout need investigation. Try another
-listed input. If the camera stays unavailable, close other camera apps,
+Speak for about four seconds per run. The diagnostic uses the same input
+adapter as live mode. It prints the selected rate and channel count plus
+seven overlapping window levels in dBFS. Louder sounds are closer to zero.
+No audio is saved. A persistent very low level, failure or timeout warrants
+checking mute, permissions and device selection. An initial ALSA rate
+rejection can precede successful capture. Varying levels alone do not
+verify sound classification.
+
+To isolate typed commands and the camera without opening any microphone:
+
+```sh
+uv run --locked floodlight run --interactive --camera 0 --no-mic --max-seconds 90
+uv run --locked floodlight run --interactive --camera 0 --no-mic --route examples/practice.json --gps examples/practice.gpx --max-seconds 60
+```
+
+Type `status`, then `describe`, then `what's ahead`, pressing Enter after
+each. Try `next turn` early in the GPX exercise. Sound detection and voice
+commands are off in these two runs. Speaker output stays enabled. A command
+response can appear before speech is available. Speech may expire while
+higher priority warnings play. GPX alone disables voice commands but still
+opens the live microphone for sound detection unless you specify `--no-mic`.
+
+If the camera stays unavailable, close other camera apps,
 check the shutter and permissions, and run this frame-read check. A device
 can open without producing frames.
 

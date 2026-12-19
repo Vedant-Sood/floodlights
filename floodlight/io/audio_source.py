@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from pathlib import Path
 from threading import Event
 
@@ -66,7 +66,13 @@ def _mono16(blocks: Iterable[NDArray[np.float32]], rate: int) -> Iterator[NDArra
         yield np.interp(positions, grid, filtered).astype(np.float32)
 
 
-def microphone(device: int | str | None, clock: Clock, stop: Event) -> Iterator[AudioWindow]:
+def microphone(
+    device: int | str | None,
+    clock: Clock,
+    stop: Event,
+    *,
+    on_read: Callable[[int, int, int], None] | None = None,
+) -> Generator[AudioWindow, None, None]:
     """Yield live mono windows timestamped with the monotonic clock."""
     import sounddevice as sd
 
@@ -87,6 +93,8 @@ def microphone(device: int | str | None, clock: Clock, stop: Event) -> Iterator[
             samples, overflowed = stream.read(rate // 10)
             if overflowed:
                 raise OSError("Microphone input overflow.")
+            if on_read:
+                on_read(clock(), rate, samples.shape[1])
             yield np.mean(samples, axis=1, dtype=np.float32)
 
     for rate, channels in formats():
@@ -103,8 +111,8 @@ def microphone(device: int | str | None, clock: Clock, stop: Event) -> Iterator[
             if len(error.args) < 2 or error.args[1] not in (-9997, -9998):
                 raise
             continue
-        with stream:
-            for _, sample in windows(_mono16(blocks(stream, rate), rate)):
+        with stream as active:
+            for _, sample in windows(_mono16(blocks(active, rate), rate)):
                 yield AudioWindow(clock(), sample)
         return
     raise OSError("No supported microphone rate or channel count. Try another --mic input.")

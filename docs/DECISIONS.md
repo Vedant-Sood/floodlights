@@ -14,3 +14,5 @@
 - D-012. Use local saved routes for offline guidance. Remote routing requires explicit provider selection. Avoid persistent provider caches pending a terms review.
 - D-013. Gate enrollment on consent, consistent observations and encrypted storage. Reject unusable keyrings without automatic fallback.
 - D-014. Use system Tesseract through bounded local pipes for optional OCR. This desktop exception avoids another model download and requires separate mobile review.
+- D-015. Use successful 100 ms reads to monitor live capture separately from completed model windows. Keep the 500 ms stall limit and independent inference freshness checks.
+- D-016. Let one bounded voice request run off the command worker. Only the command worker acts on recognized text. A typed command cancels the pending voice result.

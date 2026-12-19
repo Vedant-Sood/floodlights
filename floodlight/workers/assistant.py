@@ -85,6 +85,13 @@ class Assistant:
         self.commands = LatestBuffer[str](8)
         self.replies = LatestBuffer[Announcement](10)
         self.audio = LatestBuffer[AudioWindow](10)
+        self.display: Callable[[str], None] | None = None
+        self.keyboard_only = False
+        self.mic_available = True
+        self.voice: Thread | None = None
+        self.voice_cancel = Event()
+        self.voice_key: str | None = None
+        self.spoken = LatestBuffer[tuple[str, str]](1)
         self.cued = Event()
         self.listening = False
         self.confirm = Confirmation()
@@ -103,15 +110,20 @@ class Assistant:
         status = self.nav.start(self.stop)
         if self.interactive:
             Thread(target=self._keyboard, daemon=True, name="keyboard").start()
-            status += " " + HELP
+            if self.keyboard_only or self.replay:
+                status += " Type a command followed by Enter. Try help or status."
+            else:
+                status += " " + HELP
         self.worker.start()
         return status
 
     def close(self) -> None:
         self.stop.set()
         self.interrupt.set()
-        self.cued.set()
+        self._cancel_voice()
         self.worker.join(timeout=3)
+        if self.voice:
+            self.voice.join(timeout=0.5)
         if self.nav.thread:
             self.nav.thread.join(timeout=0.6)
         self.scene = None
@@ -143,6 +155,12 @@ class Assistant:
             return
         self.seq += 1
         text = "".join(c for c in text if c.isprintable())[:600]
+        displayed = False
+        if self.display and key in {"command", "observation"}:
+            if expires is not None and expires <= monotonic_ms():
+                return
+            self.display(text)
+            displayed = True
         self.replies.put(
             Announcement(
                 text,
@@ -152,6 +170,7 @@ class Assistant:
                 f"{key}:{self.seq}",
                 False,
                 expires if expires is not None else monotonic_ms() + 12000,
+                displayed=displayed,
             )
         )
 
@@ -165,19 +184,48 @@ class Assistant:
             return None
         return snapshot[0]
 
+    def _cancel_voice(self) -> None:
+        self.voice_cancel.set()
+        self.voice_key = None
+        self.cued.set()
+        self.spoken.drain()
+
     def _listen(self) -> str:
-        if self.replay:
-            return "Voice input disabled during replay. Type a command."
+        if self.replay or self.keyboard_only or not self.mic_available:
+            return "Voice input unavailable. Type a command followed by Enter."
+        if self.voice and self.voice.is_alive():
+            return "Voice input busy. Type a command."
         self.audio.drain()
+        self.spoken.drain()
         self.cued.clear()
-        self.say("Listening.", "listening", expires=monotonic_ms() + 4000)
-        if not self.cued.wait(4) or self.interrupt.is_set():
-            return "Voice input unavailable. Try again or type a command."
+        self.voice_cancel.clear()
+        self.voice_key = f"voice:{self.seq + 1}"
+        self.say("Listening.", "listening", key="voice", expires=monotonic_ms() + 4000)
+        self.voice = Thread(target=self._recognize, daemon=True, name="voice")
+        self.voice.start()
+        return ""
+
+    def _recognize(self) -> None:
+        # Only the command worker may act on a transcript or change consent state.
+        try:
+            result = self._capture_voice()
+        except FileNotFoundError:
+            result = ("", "Voice model missing. Install the voice files or type a command.")
+        except Exception:
+            result = ("", "Voice input unavailable. Type a command.")
+        finally:
+            self.audio.drain()
+        if not self.voice_cancel.is_set() and not self.stop.is_set():
+            self.spoken.put(result)
+
+    def _capture_voice(self) -> tuple[str, str]:
+        if not self.cued.wait(4) or self.voice_cancel.is_set():
+            return "", "Voice input unavailable. Try again or type a command."
         started = monotonic_ms()
         self.listening = True
         try:
-            if self.interrupt.wait(4.6) or self.stop.is_set():
-                return ""
+            if self.voice_cancel.wait(4.6) or self.stop.is_set():
+                return "", ""
         finally:
             self.listening = False
         windows = [w for w in self.audio.drain() if w.t_ms > started]
@@ -186,15 +234,22 @@ class Assistant:
             or windows[0].t_ms > started + 600
             or any(not 350 <= b.t_ms - a.t_ms <= 600 for a, b in pairwise(windows))
         ):
-            return "Microphone interrupted. Type a command."
+            return "", "Microphone interrupted. Type a command."
         # The cue can fall partway through the first 480 ms hop. Preserve
         # its post-cue suffix so a short command doesn't lose its onset.
         first = min(7680, (windows[0].t_ms - started) * 16)
         parts = [windows[0].pcm16k[-first:]]
         parts.extend(w.pcm16k[-7680:] for w in windows[1:])
-        text = transcribe(np.concatenate(parts))
-        if self.interrupt.is_set() or self.stop.is_set():
+        return transcribe(np.concatenate(parts)), ""
+
+    def _voice_reply(self, text: str, error: str) -> str:
+        if self.voice_cancel.is_set() or self.interrupt.is_set() or self.stop.is_set():
             return ""
+        self.voice_key = None
+        if error:
+            return error
+        if not self.mic_available:
+            return "Microphone interrupted. Type a command."
         cmd = parse(text)
         if cmd.action in {"listen", "confirm", "quit"}:
             return "Use the keyboard to confirm or quit."
@@ -240,6 +295,8 @@ class Assistant:
         if action == "listen":
             return self._listen()
         if action == "help":
+            if self.keyboard_only or self.replay or not self.mic_available:
+                return "Type a command and press Enter. Try status, describe or more help."
             return HELP
         if action == "more_help":
             return MORE
@@ -374,18 +431,22 @@ class Assistant:
                 self.seen[name] = now
 
     def _work(self) -> None:
+        retry_at = 0
         while not self.stop.wait(0.04):
             for text in self.commands.drain():
                 if self.stop.is_set():
                     return
                 try:
-                    if self.interrupt.is_set() and parse(text).action != "cancel":
+                    action = parse(text).action
+                    if self.interrupt.is_set() and action != "cancel":
                         continue
+                    if action != "listen":
+                        self._cancel_voice()
                     before = monotonic_ms()
                     result = self.handle(text)
                     if self.interrupt.is_set():
                         continue
-                    if parse(text).action in {"describe", "ahead", "who", "next"}:
+                    if action in {"describe", "ahead", "who", "next"}:
                         self.say(result, key="observation", expires=before + 1500)
                     else:
                         self.say(result)
@@ -395,8 +456,14 @@ class Assistant:
                     )
                 except Exception:
                     self.say("Command unavailable. Check settings and try again.")
-            try:
-                self._automatic()
-            except Exception:
-                self.say("Background assistance limited. Check models and location settings.")
-                self.stop.wait(5)
+            for transcript, error in self.spoken.drain():
+                try:
+                    self.say(self._voice_reply(transcript, error))
+                except Exception:
+                    self.say("Command unavailable. Check settings and try again.")
+            if monotonic_ms() >= retry_at:
+                try:
+                    self._automatic()
+                except Exception:
+                    self.say("Background assistance limited. Check models and location settings.")
+                    retry_at = monotonic_ms() + 5000

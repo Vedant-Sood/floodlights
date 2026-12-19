@@ -89,3 +89,5 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 - Audio compatibility and runtime update on a65eac7. Locked Nox passed 83 tests on each Linux interpreter. See REVIEWS.md. Next diagnose reported camera loss and verify mic, speech and CPU timings under actual load.
 
 - Integrated Phase 2 with cde9fb7. Linux locked checks passed 83 tests on both interpreters, eight pinned files verified and offline GPX and manual route exercises completed. See [device tests](DEVICE_TESTS.md).
+
+- Interactive input follow-up from b25d63a. Locked Nox passed on Linux 3.11 and 3.12 (93 tests each). Generated replay accepted keyboard commands with the microphone off. Next check mic-test and concurrent live input on the laptop.

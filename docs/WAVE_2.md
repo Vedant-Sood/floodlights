@@ -32,7 +32,9 @@ English command within four seconds. You can type commands without voice
 weights. Start with `help`, `more help`, `status`, `what's ahead`, `describe`,
 `repeat` and `cancel`. Cancel leaves hazard alerts playing. Use `quit` or
 Ctrl+C to exit. An urgent alert takes precedence over command feedback.
-A new command can be missed during long operations. Avoid overlapping speech.
+A typed command supersedes pending voice recognition. Type directly into the
+terminal and press Enter. The terminal shows replies independently of queued
+speech. Slow map requests or OCR can still delay commands. Avoid overlapping speech.
 Voice capture is disabled in file and GPX replay. There is no wake word.
 
 Use `faster`, `slower`, `louder` and `quieter` for the default desktop
@@ -142,3 +144,12 @@ Use `uv run --locked python -m sounddevice` to check input IDs before using
 `--mic NUMBER`. Initial ALSA rate errors can appear while negotiating.
 Persistent microphone failure means sound detection is unavailable.
 Check the camera separately with `uv run --locked floodlight doctor --probe-camera`.
+
+
+Use `uv run --locked floodlight mic-test` to test the default input. Add
+`--mic 12` only if 12 is the intended input on this machine. Compare levels
+while speaking. The output separates stream errors from very quiet input.
+To skip the microphone for a keyboard and camera exercise, run
+`uv run --locked floodlight run --interactive --no-mic --max-seconds 90`.
+This explicitly disables both voice commands and environmental sound alerts.
+See [device checks](DEVICE_TESTS.md) for GPX replay and troubleshooting.
