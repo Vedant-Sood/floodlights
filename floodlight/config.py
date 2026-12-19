@@ -90,7 +90,14 @@ class Runtime(BaseModel):
     restart_limit: Annotated[int, Field(ge=0, le=3)] = 3
 
 
+class People(BaseModel):
+    enabled: bool = False
+    match_threshold: Annotated[float, Field(ge=0.35, le=1)] = 0.55
+    announce_cooldown_s: Annotated[int, Field(ge=10, le=3600)] = 60
+
+
 class Settings(BaseSettings):
+    people: People = People()
     model_config = SettingsConfigDict(env_prefix="FLOODLIGHT_", env_nested_delimiter="__")
     camera: Camera = Camera()
     audio: Audio = Audio()

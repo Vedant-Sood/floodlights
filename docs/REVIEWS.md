@@ -87,3 +87,46 @@ spinning. The model, input resolution and thresholds are unchanged. Locked Nox
 passed 61 tests on Linux Python 3.11 including identical detector tensors,
 simulated speaker rate, speech arguments and critical interruption.
 No physical speech, latency, phone or accuracy claim.
+
+## Wave 2 independent integration checks on base 3fe1653
+
+Reviewed command dispatch, confirmation boundaries, stale input, output
+priority, offline startup, provider failures, model checks and storage.
+Optional tasks run away from the hazard loop but share CPU and audio output.
+Keyboard confirmation guards enrollment, deletion and emergency practice.
+No crossing permission follows from a route instruction or signal detection.
+
+- Tier A and generated integration tests passed with locked Nox on Linux Python 3.11 and 3.12 (74 each). Map HTTP was simulated.
+- Tier B used pinned ORT CPU weights on generated input. Whisper matched 16/20 development prompts. Face sessions ran on arrays without any identity evaluation. Interactive video and WAV replay with GPX and speech disabled read PLATFORM 12 through system Tesseract and reached the example endpoint. An audio failure and depth stall were reported. No acoustic latency was measured.
+- Tier C NOT EVALUATED. Windows, remote CI, device loss during speech, accessible field use and real route and person accuracy remain open. See WAVE_2.md for reproduction and BLOCKERS.md for limitations.
+
+## Audio and runtime follow-up from a65eac7
+
+On rejected rate or channel count, retry the same input at supported formats
+and convert 100 ms reads to filtered mono 16 kHz. Simulated 44.1/48 kHz
+and busy-device checks in test_mic_rates.py. Speaker tones use the output
+rate. Linux auto can invoke eSpeak NG directly via stdin to avoid a separate
+playback child. Speech defaults to 150 words/minute. Warnings still preempt
+ordinary reading. Console copies are retained even when speech works.
+Verified the beginning of partial command hops and compared the shortened
+Whisper transform against full padding. The same 16 of 20 generated commands
+matched. Recognition accuracy on human speech remains unknown.
+
+Locked Nox passed 83 tests on Linux x86-64 Python 3.11 and 3.12.
+Generated CPU replay with ORT 1.32 and the same pinned base models, using
+`uv run --locked floodlight bench --max-seconds 10`, produced the following
+p95 processing times in milliseconds. These short single runs are diagnostic.
+They include no labeled field events or measured audible delivery.
+
+| Build | Vision | Depth | Sound |
+|---|---:|---:|---:|
+| Before CPU changes | 136 | 723 | 30 |
+| First CPU change run | 106 | 367 | 54 |
+| Final run | 113 | 357 | 47 |
+
+Sound processing was slower in both reruns. A depth stall was still reported.
+The detector tensor regression verifies identical normalization and input
+resolution. No model or thresholds were changed. The current manifests total
+47,011,811 base bytes or 127,525,620 with optional files. This excludes the
+runtime, OCR data and platform dependencies. Power, sustained latency,
+accuracy, acoustic output, physical sensors and phone deployment remain open.

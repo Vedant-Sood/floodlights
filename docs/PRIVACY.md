@@ -13,3 +13,25 @@ are contained in a temporary directory. The application stores local diagnostic
 logs and explicit timing reports. Logs omit sensor data, identity, credentials,
 location and route records. Future routing must independently verify provider
 terms before storing responses.
+
+## Phase 2
+
+Recognition defaults off. In an enabled session the assistant keeps a recent
+frame, optional push-to-talk windows, candidate probes and responses in memory.
+It stores only consented names and normalized vectors in the versioned Fernet
+file people.enc under the per-user application data directory. A random salt
+and scrypt derive the key from an OS keyring secret or explicit passphrase.
+Loss of that key prevents recovery. Unknown probes are never enrolled
+automatically. Forget replaces the encrypted store. Existing sessions can
+retain old data until closed. Filesystem history, SSD wear leveling and backups
+prevent a guarantee of forensic erasure.
+
+The local speech subprocess receives text through a pipe. Tesseract receives
+image bytes through a pipe. Displayed names, OCR and route responses are
+sensitive. Terminal scrollback, command arguments, shell history, audio output,
+OS services and external binaries are outside the application log controls.
+Offline Python socket checks allow local Unix domain connections for keyrings.
+Native traffic remains unaudited. Online mode allows the chosen map provider
+to receive queries, location and route endpoints, including reroute requests.
+No map credentials, coordinates, transcript, identity or text recognition
+results belong in diagnostic logs. Keep private GPX and route files outside Git.

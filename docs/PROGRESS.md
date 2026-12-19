@@ -1,6 +1,6 @@
 # Progress
 
-Active wave is Wave 1 (M0–M6, M3.5, M11, and integrated review M11.5). Gate status reflects the verification
+Original scope was Wave 1 (M0–M6, M3.5, M11, and integrated review M11.5). Gate status reflects the verification
 available in this environment. The voice, navigation, people, and OCR milestones
 belong to Wave 2.
 
@@ -78,3 +78,14 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 - Final locked Nox checks passed on both Linux interpreters (54 tests each). Verified model hashes, generated CLI replay, demo, benchmark, bounded soak and expected no-device errors. Next measure physical delivery and validate stale-result rates on the reference hardware.
 
 - ALSA follow-up on 3fe1653. Locked Nox passed 61 tests. Retest physical device capture, camera startup and critical playback on Linux. See REVIEWS.md.
+
+## Wave 2 — M7 through M10
+- Started on local branch phase-2 from reviewed main 3fe1653. Locked baseline check passed 54 tests.
+- Verified checksums and ran all three optional ONNX sessions on generated arrays. Added command grammar, saved-route and online adapters, encrypted store and offline OCR.
+- Next connect the bounded command worker and CLI, verify failure paths and rerun locked checks. No physical hardware or consented dataset available.
+- M7–M10 integrated. The first local speech model performed poorly on fixed windows. Verified the smaller Whisper tiny.en ONNX encoder, decoder and vocabulary and ran synthetic command comparisons. Linux locked checks passed 67 tests. Next exercise final command, failure and privacy tests and complete review.
+- M7–M10 desktop checkpoint passed `uv run --locked nox -s check` on Linux Python 3.11 and 3.12 (74 tests each). Generated CLI navigation and interactive OCR completed. Voice matched 16/20 development prompts. Hardware gates remain open. Next validate output and load on supervised hardware.
+
+- Audio compatibility and runtime update on a65eac7. Locked Nox passed 83 tests on each Linux interpreter. See REVIEWS.md. Next diagnose reported camera loss and verify mic, speech and CPU timings under actual load.
+
+- Integrated Phase 2 with cde9fb7. Linux locked checks passed 83 tests on both interpreters, eight pinned files verified and offline GPX and manual route exercises completed. See [device tests](DEVICE_TESTS.md).

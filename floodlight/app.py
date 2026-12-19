@@ -43,6 +43,7 @@ from floodlight.models.adapters.detector import YoloX
 from floodlight.models.download import verified
 from floodlight.models.registry import MODEL_DIR, registry
 from floodlight.models.runtime import open_session
+from floodlight.workers.assistant import Assistant
 from floodlight.workers.audio import AudioWorker
 from floodlight.workers.vision import Mount, VisionWorker
 from floodlight.workers.watchdog import RestartBudget, Watchdog, worker_issue
@@ -114,7 +115,13 @@ class Processors:
     audio: Callable[[], Callable[[AudioWindow], list[Hazard]]]
 
 
-def model_processors(settings: Settings, cache: Path, clock: Clock = monotonic_ms) -> Processors:
+def model_processors(
+    settings: Settings,
+    cache: Path,
+    clock: Clock = monotonic_ms,
+    *,
+    assistant: Assistant | None = None,
+) -> Processors:
     """Build lazy per-thread constructors for verified local ONNX artifacts."""
     manifest = registry()
 
@@ -159,6 +166,7 @@ def model_processors(settings: Settings, cache: Path, clock: Clock = monotonic_m
             VisionHazards(rules, heights),
             mount,
             diagnostics=hazards.signal_diagnostics,
+            observe=assistant.observe if assistant else None,
             fresh=lambda stamp: 0 <= clock() - stamp <= settings.runtime.vision_max_age_ms,
         ).process
 
@@ -221,12 +229,14 @@ class DesktopPipeline:
         capture_audio: Callable[[Event, ReplayClock], Iterable[AudioWindow]] | None = None,
         *,
         demonstration: bool = False,
+        assistant: Assistant | None = None,
     ) -> None:
         self._settings = settings
         self._inputs = inputs
         self._processors = processors
         self._output = playback
         self._clock = clock
+        self._assistant = assistant
         self._demonstration = demonstration
         self._replay = (
             demonstration or isinstance(inputs.video, Path) or isinstance(inputs.audio, Path)
@@ -330,6 +340,8 @@ class DesktopPipeline:
         for window in self._capture_audio(self._stop, replay):
             if self._stop.is_set():
                 return
+            if self._assistant and self._assistant.listening:
+                self._assistant.audio.put(window)
             silent = loudness_db(window.pcm16k) < -85
             self._mic_health.put((window.t_ms, "mic_lost" if silent else None))
             self._mic.mark()
@@ -528,15 +540,17 @@ class DesktopPipeline:
         started = self._clock()
         replay = ReplayClock(started, self._clock)
         watchdog = Watchdog(started)
+        assistant = self._assistant
+        greeting = assistant.start() if assistant else ""
+        mode = (
+            self._text["demo_inactive"]
+            if self._demonstration
+            else self._text["replay"]
+            if self._replay
+            else ""
+        )
         start_notice = Announcement(
-            (
-                self._text["demo_inactive"] + " "
-                if self._demonstration
-                else self._text["replay"] + " "
-                if self._replay
-                else ""
-            )
-            + self._text["safety"],
+            " ".join(filter(None, (mode, self._text["safety"], greeting))),
             Severity.INFO,
             None,
             None,
@@ -577,6 +591,22 @@ class DesktopPipeline:
                         and watchdog.microphone.bad_kind is None
                     )
                     was_ready = ready
+                    if assistant:
+                        assistant.available = (
+                            watchdog.camera.bad_kind is None
+                            and "camera" not in issues
+                            and self._vision.name not in issues
+                            and not self._camera.status.ended
+                        )
+                        assistant.health = " ".join(
+                            self._text[e.message_id].format(**dict(e.args)) for e in issues.values()
+                        ) or (
+                            "Input processing active."
+                            if ready or self._replay
+                            else "Sensors starting."
+                        )
+                        if getattr(self._output, "unavailable", False):
+                            assistant.health += " " + self._text["assistance_unavailable"]
                     if not live or issues:
                         self._arbiter.cancel("ready")
                         self._arbiter.cancel("health:resumed")
@@ -617,9 +647,32 @@ class DesktopPipeline:
                         if self._throttle == 1:
                             self._notice(HealthEvent("overload", "overload"), now)
                 now = self._clock()
+                if assistant:
+                    if assistant.quit.is_set():
+                        break
+                    if assistant.cancel.is_set():
+                        assistant.cancel.clear()
+                        self._arbiter.cancel_prefix("command:")
+                        self._arbiter.cancel_prefix("observation:")
+                        if self._output.severity == Severity.INFO:
+                            self._output.stop()
+                    if not assistant.nav.guide or assistant.nav.current() is None:
+                        self._arbiter.cancel_prefix("nav:")
+                    if not assistant.available:
+                        self._arbiter.cancel_prefix("person:")
+                    for reply in assistant.replies.drain():
+                        if reply.dedupe_key.startswith("person:") and not assistant.available:
+                            continue
+                        if reply.dedupe_key.startswith("nav:") and not assistant.nav.guide:
+                            continue
+                        self._arbiter.submit(reply, now)
                 selected = self._arbiter.pop(now, self._output.severity)
                 if selected is not None:
+                    if assistant:
+                        assistant.last = selected
                     self._output.start(selected, now)
+                    if assistant and selected.earcon == "listening":
+                        assistant.cued.set()
                     if selected.capture_ms is not None:
                         self.timings.record(
                             "capture_to_desktop_dispatch_ms", now - selected.capture_ms
@@ -638,6 +691,8 @@ class DesktopPipeline:
         finally:
             self._stop.set()
             getattr(self._output, "close", self._output.stop)()
+            if assistant:
+                assistant.close()
             deadline = time.monotonic() + 3
             for job in (self._vision, self._sound, self._depth, self._camera, self._mic):
                 if job.thread is not None:

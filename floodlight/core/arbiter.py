@@ -44,6 +44,13 @@ class AlertArbiter:
         self._queue = [item for item in self._queue if item[3].announcement.dedupe_key != key]
         heapify(self._queue)
 
+    def cancel_prefix(self, prefix: str) -> None:
+        """Discard optional messages for a stopped activity."""
+        self._queue = [
+            item for item in self._queue if not item[3].announcement.dedupe_key.startswith(prefix)
+        ]
+        heapify(self._queue)
+
     def pop(self, t_ms: int, playing: Severity | None = None) -> Announcement | None:
         """Select the next live alert, preempting lower severity only."""
         self._queue = [item for item in self._queue if item[3].announcement.expires_ms > t_ms]
@@ -56,7 +63,9 @@ class AlertArbiter:
         while self._queue:
             alert = self._queue[0][3]
             notice = alert.announcement
-            if playing is not None and (not notice.interrupt or playing >= notice.severity):
+            if playing is not None and (
+                playing >= notice.severity or (not notice.interrupt and playing != Severity.INFO)
+            ):
                 return None
             heappop(self._queue)
             previous = self._played.get(notice.dedupe_key)

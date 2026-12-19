@@ -17,3 +17,16 @@ pinned revisions, input shapes, preprocessing, and SHA-256 checksums.
 - **Optional Piper speech.** ⚠ Piper's current upstream engine is GPL-3.0.
   Users supply a local executable and voice with its own license. The default uses pyttsx3.
   [Piper license](https://github.com/OHF-Voice/piper1-gpl/blob/main/LICENSE.md)
+
+## Phase 2 optional files
+
+The [optional manifest](floodlight/models/optional.yaml) records exact source
+revisions, byte counts and SHA-256 digests. These files require explicit
+provisioning. No weights are bundled.
+
+- [Whisper tiny.en](https://huggingface.co/onnx-community/whisper-tiny.en/tree/794207fec2761281fe63a23a94b7e9f53a4efbc1) quantized encoder, decoder and vocabulary. Export metadata lists Apache-2.0. See also [upstream MIT terms](https://github.com/openai/whisper/blob/main/LICENSE).
+- [YuNet MIT](https://huggingface.co/opencv/face_detection_yunet/blob/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/LICENSE) and [SFace Apache-2.0](https://huggingface.co/opencv/face_recognition_sface/blob/3d7082438a6e4551e840c9b2bb60b71e8da4b524/LICENSE) use the OpenCV exports.
+
+These labels do not establish training data permissions or packaged
+redistribution rights. Tesseract and its English language data are external
+system prerequisites for reading text. Review the installed distribution separately.

@@ -47,3 +47,18 @@ and `floodlight training --lesson degraded` to hear a practice earcon.
 
 See [camera calibration](docs/CALIBRATION.md), [capability evidence](docs/CAPABILITIES.md),
 and the [Wave 1 report](docs/WAVE_1_REPORT.md).
+
+## Phase 2
+
+See the [device test checklist](docs/DEVICE_TESTS.md) for setup, hardware checks and benchmarks.
+
+See the [Phase 2 keyboard and voice guide](docs/WAVE_2.md) for offline speech,
+saved routes and optional online providers, encrypted consented enrollment,
+OCR and scene descriptions. Try a generated route without camera or models.
+
+```text
+uv run --locked floodlight nav --route examples/practice.json --gps examples/practice.gpx --max-seconds 12
+```
+
+Start the integrated application with `uv run --locked floodlight run --interactive`.
+Type `help` for commands. People recognition and online maps default off.
