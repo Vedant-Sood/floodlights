@@ -154,7 +154,9 @@ def test_router_uncertainty_and_controls():
     worker.handle("cancel")
     assert worker.handle("confirm") == "Nothing pending."
     worker.handle("faster")
-    assert worker.settings.speech.rate_wpm == 210
+    assert worker.settings.speech.rate_wpm == 170
+    worker.handle("slower")
+    assert worker.settings.speech.rate_wpm == 150
     worker.handle("quiet mode")
     assert worker.muted_until > monotonic_ms()
     queue = AlertArbiter()
@@ -241,3 +243,41 @@ def test_enrollment_requires_consistent_separated_samples(monkeypatch):
     assert len(assistant.collect(iter(frames()).__next__, stop)) == 5
     monkeypatch.setattr(assistant, "faces", lambda _: [vector, vector])
     assert not assistant.collect(iter(frames()).__next__, stop)
+
+
+def test_short_mel_matches_full_padded_context():
+    from floodlight.models.adapters.commands import _filters, log_mel
+
+    pcm = np.random.default_rng(3).standard_normal(63327).astype(np.float32)
+    padded = np.pad(np.pad(pcm, (0, 480000 - len(pcm))), 200, mode="reflect")
+    frames = np.lib.stride_tricks.sliding_window_view(padded, 400)[::160][:-1]
+    power = (abs(np.fft.rfft(frames * np.hanning(401)[:-1], axis=1)) ** 2).astype(np.float32)
+    log = np.log10(np.maximum(_filters() @ power.T, 1e-10))
+    expected = (np.maximum(log, log.max() - 8) + 4) / 4
+    np.testing.assert_allclose(log_mel(pcm)[0], expected, rtol=1e-5, atol=1e-6)
+
+
+def test_partial_first_hop_preserves_command_start(monkeypatch):
+    from floodlight.core.types import AudioWindow
+    from floodlight.workers import assistant
+
+    worker = Assistant(Settings(), Navigation(), None, True, False)
+    monkeypatch.setattr(assistant, "monotonic_ms", lambda: 1000)
+    monkeypatch.setattr(worker.cued, "wait", lambda _: True)
+
+    def capture(seconds):
+        for i in range(9):
+            pcm = np.zeros(15360, np.float32)
+            if not i:
+                pcm[:-3200] = -1
+                pcm[-3200:] = 1
+            worker.audio.put(AudioWindow(1200 + 480 * i, pcm))
+        return False
+
+    def recognize(pcm):
+        assert np.all(pcm[:3200] == 1) and np.all(pcm[3200:] == 0)
+        return "help"
+
+    monkeypatch.setattr(worker.interrupt, "wait", capture)
+    monkeypatch.setattr(assistant, "transcribe", recognize)
+    assert not worker.handle("listen")

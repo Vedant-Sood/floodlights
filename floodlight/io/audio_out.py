@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -13,7 +14,7 @@ from numpy.typing import NDArray
 
 from floodlight.config import Audio, Speech
 from floodlight.core.types import Announcement, Severity
-from floodlight.io.earcons import RATE, stereo, synthesize
+from floodlight.io.earcons import RATE, output_rate, stereo, synthesize
 from floodlight.io.haptics import HapticsOut, LoggingHaptics
 from floodlight.io.replay import monotonic_ms
 from floodlight.messages import message
@@ -45,19 +46,44 @@ class DesktopTTS:
     def __init__(self, settings: Speech) -> None:
         self._settings = settings
 
+    def info_timeout_ms(self, text: str) -> int:
+        """Allow slower readings while keeping a bounded timeout."""
+        words = len(text[:600].split())
+        return min(120000, max(35000, 5000 + words * 75000 // self._settings.rate_wpm))
+
     def speak(self, text: str) -> subprocess.Popen[bytes]:
         settings = self._settings
+        argv = [
+            sys.executable,
+            "-m",
+            "floodlight.io.tts_child",
+            str(settings.rate_wpm),
+            settings.engine,
+            settings.piper_binary,
+            str(settings.piper_voice) if settings.piper_voice else "",
+            str(settings.volume),
+        ]
+        # A single cancellable process avoids orphaned aplay processes when
+        # an urgent warning interrupts Linux speech.
+        if (
+            sys.platform.startswith("linux")
+            and settings.engine == "auto"
+            and not settings.piper_voice
+        ):
+            binary = shutil.which("espeak-ng")
+            if binary:
+                argv = [
+                    binary,
+                    "-s",
+                    str(settings.rate_wpm),
+                    "-a",
+                    str(round(100 * settings.volume)),
+                    "-g",
+                    "5",
+                    "--stdin",
+                ]
         process = subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "floodlight.io.tts_child",
-                str(settings.rate_wpm),
-                settings.engine,
-                settings.piper_binary,
-                str(settings.piper_voice) if settings.piper_voice else "",
-                str(settings.volume),
-            ],
+            argv,
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -82,6 +108,7 @@ class AudioOut:
         self._emit = emit
         self._tts = tts
         self._haptics = haptics if haptics is not None else LoggingHaptics()
+        self._rate = RATE
         self._sounds = synthesize()
         self._stream: sd.OutputStream | None = None
         self._speech: subprocess.Popen[bytes] | None = None
@@ -169,10 +196,16 @@ class AudioOut:
             return
         assert notice.earcon is not None
         if notice.earcon:
+            device = None if self._audio.output == "default" else self._audio.output
+            rate = output_rate(device)
+            if rate != self._rate:
+                self._sounds = synthesize(rate)
+                self._rate = rate
             tone = stereo(
                 self._sounds[notice.earcon], notice.bearing_deg if self._audio.stereo_pan else None
             )
-            samples = iter(range(0, len(tone), 240))
+            block = rate // 100
+            samples = iter(range(0, len(tone), block))
 
             def callback(
                 outdata: NDArray[np.float32], frames: int, time: object, status: object
@@ -186,11 +219,11 @@ class AudioOut:
 
             try:
                 self._stream = OutputStream(
-                    samplerate=RATE,
+                    samplerate=rate,
                     channels=2,
                     dtype="float32",
-                    blocksize=240,
-                    device=None if self._audio.output == "default" else self._audio.output,
+                    blocksize=block,
+                    device=device,
                     callback=callback,
                 )
                 self._stream.start()
@@ -234,7 +267,11 @@ class AudioOut:
         self._retired = [process for process in self._retired if process.poll() is None]
         if self._notice is None:
             return
-        timeout = 35000 if self._notice.severity == Severity.INFO else 10000
+        timeout = 10000
+        if self._stream is None and self._notice.severity == Severity.INFO:
+            timeout = 35000
+            if isinstance(self._tts, DesktopTTS):
+                timeout = self._tts.info_timeout_ms(self._notice.text)
         if t_ms - self._started_ms > timeout:
             if self._stream is None:
                 self._speech_failure()

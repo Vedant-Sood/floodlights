@@ -129,3 +129,16 @@ and the voice files above, then run `uv run --locked python examples/check_voice
 Two generated voices matched 16 of 20 prompts locally. One help request
 became status. Ahead, identification and cancel each went unrecognized once.
 These examples were used during development. They do not measure live accuracy.
+
+## Linux audio troubleshooting
+
+Default speech is now 150 words per minute. To slow it further for one run,
+use `FLOODLIGHT_SPEECH__RATE_WPM=130 uv run --locked floodlight run --interactive --max-seconds 60`.
+Auto speech prefers the system espeak-ng executable when no Piper voice
+is configured. Console text also appears during speech. Distinguish tone
+errors from speech errors. A printed alert never proves audible delivery.
+
+Use `uv run --locked python -m sounddevice` to check input IDs before using
+`--mic NUMBER`. Initial ALSA rate errors can appear while negotiating.
+Persistent microphone failure means sound detection is unavailable.
+Check the camera separately with `uv run --locked floodlight doctor --probe-camera`.

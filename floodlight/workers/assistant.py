@@ -180,10 +180,19 @@ class Assistant:
                 return ""
         finally:
             self.listening = False
-        windows = [w for w in self.audio.drain() if w.t_ms >= started + 480]
-        if len(windows) < 6 or any(not 350 <= b.t_ms - a.t_ms <= 600 for a, b in pairwise(windows)):
+        windows = [w for w in self.audio.drain() if w.t_ms > started]
+        if (
+            len(windows) < 6
+            or windows[0].t_ms > started + 600
+            or any(not 350 <= b.t_ms - a.t_ms <= 600 for a, b in pairwise(windows))
+        ):
             return "Microphone interrupted. Type a command."
-        text = transcribe(np.concatenate([w.pcm16k[-7680:] for w in windows]))
+        # The cue can fall partway through the first 480 ms hop. Preserve
+        # its post-cue suffix so a short command doesn't lose its onset.
+        first = min(7680, (windows[0].t_ms - started) * 16)
+        parts = [windows[0].pcm16k[-first:]]
+        parts.extend(w.pcm16k[-7680:] for w in windows[1:])
+        text = transcribe(np.concatenate(parts))
         if self.interrupt.is_set() or self.stop.is_set():
             return ""
         cmd = parse(text)

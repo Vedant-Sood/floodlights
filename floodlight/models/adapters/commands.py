@@ -36,13 +36,15 @@ def _filters() -> NDArray[np.float32]:
 
 
 def log_mel(pcm: NDArray[np.float32]) -> NDArray[np.float32]:
-    samples = np.pad(pcm, (0, 480000 - len(pcm)))
-    padded = np.pad(samples, 200, mode="reflect")
-    frames = np.lib.stride_tricks.sliding_window_view(padded, 400)[::160][:-1]
+    # Only transform frames overlapping the utterance. The remaining
+    # Whisper context is digital silence with log10 power floor -10.
+    padded = np.pad(np.pad(pcm, (0, 399)), (200, 0), mode="reflect")
+    frames = np.lib.stride_tricks.sliding_window_view(padded, 400)[::160]
     spectrum = np.fft.rfft(frames * np.hanning(401)[:-1], axis=1)
     power = (np.abs(spectrum) ** 2).astype(np.float32)
-    log = np.log10(np.maximum(_filters() @ power.T, 1e-10))
-    return np.asarray((np.maximum(log, log.max() - 8) + 4) / 4, dtype=np.float32)[None]
+    log = np.full((80, 3000), -10, dtype=np.float32)
+    log[:, : len(frames)] = np.log10(np.maximum(_filters() @ power.T, 1e-10))
+    return np.asarray((np.maximum(log, np.max(log) - 8) + 4) / 4, dtype=np.float32)[None]
 
 
 @lru_cache(maxsize=1)
