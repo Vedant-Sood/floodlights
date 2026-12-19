@@ -22,3 +22,7 @@ remain unverified. The command worker serializes optional operations, so
 speech inference or a map request can delay route cues. Offline GPX and typed
 commands remain available for exercises. No live provider account, serial
 receiver or consented biometric evaluation was used. See HUMAN_TODO.md.
+
+- B-004 [open] Detector recalibration. Thresholds, alert frequency and tracking
+  were tuned while incorrect preprocessing suppressed real detections. Evaluate
+  false alerts and recall on labeled real footage before any field use.

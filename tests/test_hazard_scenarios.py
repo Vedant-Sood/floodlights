@@ -1,4 +1,5 @@
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -236,3 +237,26 @@ def test_persistent_center_obstruction(label):
     assert not _run_scenario(label, [[box]] * 3)
     assert not _run_scenario(label, [[(0.05, 0.25, 0.26, 0.85)]] * 6)
     assert not _run_scenario(label, [[box], [], [], [], [], [box], [box], [box]])
+
+
+@pytest.mark.parametrize("rate_hz", [1, 2, 5])
+def test_terrain_persists_at_configured_and_throttled_rates(rate_hz, monkeypatch):
+    from floodlight import app
+    from floodlight.config import Settings
+
+    depth = np.tile(np.linspace(0.2, 0.8, 54, dtype=np.float32)[:, None], (1, 96))
+    depth[40:] = 0
+    monkeypatch.setattr(app, "DepthAnything", lambda _: lambda frame: depth)
+    monkeypatch.setattr(app, "open_session", lambda *_: None)
+    settings = Settings()
+    settings.hazards.terrain.rate_hz = rate_hz
+    monkeypatch.setattr(app, "verified", lambda *_: True)
+    now = 0
+    estimate = app.model_processors(settings, Path(), lambda: now).depth()
+    interval = 2000 // rate_hz
+    results = []
+    for now in (0, interval, 3 * interval):  # One result is dropped.
+        results.append(estimate(Frame(now, np.zeros((4, 4, 3), np.uint8), "test"), ()))
+    assert not results[0] and not results[1] and results[2]
+    now += 10 * interval
+    assert not estimate(Frame(now, np.zeros((4, 4, 3), np.uint8), "test"), ())

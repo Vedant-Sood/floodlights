@@ -9,7 +9,7 @@ from threading import Event, Thread
 import numpy as np
 
 from floodlight.config import Settings
-from floodlight.core.intents import Confirmation, parse
+from floodlight.core.intents import Confirmation, choice, parse
 from floodlight.core.people import Vector, match
 from floodlight.core.scene import describe
 from floodlight.core.types import Announcement, AudioWindow, Detection, Frame, Severity
@@ -253,7 +253,7 @@ class Assistant:
         cmd = parse(text)
         if cmd.action in {"listen", "confirm", "quit"}:
             return "Use the keyboard to confirm or quit."
-        if cmd.action == "unknown" and text.lower() not in {"one", "two", "three", "1", "2", "3"}:
+        if cmd.action == "unknown" and choice(text) is None:
             return "Sorry, say help for commands."
         result = self.handle(text)
         if result:
@@ -358,8 +358,8 @@ class Assistant:
             return "Navigation stopped."
         if action == "next":
             return self.nav.next_turn()
-        if text.lower() in {"one", "two", "three", "1", "2", "3"}:
-            index = {"one": "1", "two": "2", "three": "3"}.get(text.lower(), text)
+        index = choice(text)
+        if index is not None:
             return asyncio.run(self.nav.request("choose", index))
         if action in {"where", "navigate"}:
             return asyncio.run(self.nav.request(action, cmd.argument))
@@ -404,7 +404,15 @@ class Assistant:
         now = monotonic_ms()
         for text in self.nav.tick():
             if now >= self.muted_until or "paused" in text or "crossing" in text:
-                self.say(text, "nav_turn", expires=monotonic_ms() + 5000, key="nav")
+                # Turn cues are discarded without a location. The notice explaining
+                # that loss must survive until other speech finishes.
+                lost = "paused" in text and self.nav.current() is None
+                self.say(
+                    text,
+                    "nav_turn",
+                    expires=monotonic_ms() + (15000 if lost else 5000),
+                    key="navstate" if lost else "nav",
+                )
         snapshot = self.scene
         frame = self.fresh()
         if (

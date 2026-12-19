@@ -93,3 +93,5 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 - Interactive input follow-up from b25d63a. Locked Nox passed on Linux 3.11 and 3.12 (93 tests each). Generated replay accepted keyboard commands with the microphone off. Next check mic-test and concurrent live input on the laptop.
 
 - Phase 2.1 review branch from 5298df2. Verified two generated chairs, inspected rule candidates and ran 95 tests. Next validate with held-out scenes.
+
+- Cloud review follow-up on d04d843. Rebased onto f37e909, which already fixed detector input and microphone stall timing. Seven further fixes. Locked Nox passed 109 tests on each Linux interpreter. Detector input sanity-checked on three real photos. See REVIEWS.md. Next recalibrate on labeled footage (B-004) and verify Windows startup and a live microphone.

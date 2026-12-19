@@ -47,6 +47,13 @@ _READ_ONLY = [
 ]
 
 
+def choice(text: str) -> str | None:
+    """Return the digit for a spoken or typed option number."""
+    raw = text.strip(" .!?").casefold()
+    digit = {"one": "1", "two": "2", "three": "3"}.get(raw, raw)
+    return digit if digit in {"1", "2", "3"} else None
+
+
 def parse(text: str) -> Command:
     """Parse one utterance, preserving accented names and destinations."""
     raw = " ".join(text.strip(" .!?").split())

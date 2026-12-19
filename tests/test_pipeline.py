@@ -7,6 +7,7 @@ from floodlight.app import DesktopPipeline, Inputs, Processors
 from floodlight.config import Settings
 from floodlight.core.types import AudioWindow, Frame, Hazard, HazardKind, Severity
 from floodlight.io.replay import monotonic_ms
+from floodlight.workers.watchdog import Watchdog
 
 
 class TestOutput:
@@ -73,7 +74,6 @@ def test_stale_output_with_healthy_workers_and_recovery():
     from collections import deque
 
     from floodlight.io.trace import Stages
-    from floodlight.workers.watchdog import Watchdog
 
     now = 2000
     pipeline = DesktopPipeline(
@@ -177,8 +177,6 @@ def test_late_model_results_cannot_confirm_next_observation():
 def test_replay_stall_does_not_blame_live_devices():
     from pathlib import Path
 
-    from floodlight.workers.watchdog import Watchdog
-
     pipeline = DesktopPipeline(
         Settings(),
         Inputs(Path("video.avi"), Path("audio.wav")),
@@ -192,8 +190,6 @@ def test_replay_stall_does_not_blame_live_devices():
 
 
 def test_recent_reads_do_not_hide_stale_model_or_muted_input():
-    from floodlight.workers.watchdog import Watchdog
-
     pipeline = DesktopPipeline(
         Settings(),
         Inputs(0, None),
@@ -229,3 +225,60 @@ def test_no_mic_skips_capture_and_classification():
     assert pipeline._mic.thread is None and pipeline._sound.thread is None
     assert "Microphone disabled" in output.events[0].text
     assert all("Floodlight ready" not in event.text for event in output.events)
+
+
+def _pipeline(output, assistant=None, depth=None):
+    return DesktopPipeline(
+        Settings(),
+        Inputs(0, None),
+        Processors(lambda: lambda _: ([], ()), depth, lambda: lambda _: []),
+        output,
+        monotonic_ms,
+        lambda stop, replay: iter(()),
+        lambda stop, replay: iter(()),
+        assistant=assistant,
+    )
+
+
+def test_depth_resumes_after_throttling_without_false_stall():
+    pipeline = _pipeline(TestOutput(), depth=lambda: lambda frame, boxes: [])
+    watchdog = Watchdog(0)
+    pipeline._freshness["depth"].accept(900, 1000)
+    pipeline._set_throttle(3, 1000)
+    watchdog.camera.observe(60000)
+    assert pipeline._issues(watchdog, 60000)["throttle"].message_id == "terrain_disabled"
+    pipeline._set_throttle(2, 60000)
+    issues = pipeline._issues(watchdog, 60100)
+    assert "throttle" not in issues and "Depth model" not in issues
+    watchdog.camera.observe(61200)
+    assert pipeline._issues(watchdog, 61200)["Depth model"].message_id == "stale"
+
+
+def test_location_loss_notice_survives_other_speech():
+    from pathlib import Path
+
+    from floodlight.core.types import Fix
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    class BusyOutput(TestOutput):
+        """Play another reply for the first 150 ms."""
+
+        def __init__(self):
+            super().__init__()
+            self.until = monotonic_ms() + 150
+
+        @property
+        def severity(self):
+            return Severity.INFO if monotonic_ms() < self.until else None
+
+    nav = Navigation(Path("examples/practice.json"), gps=Path("examples/practice.gpx"))
+    assistant = Assistant(Settings(), nav, None, False, False)
+    assistant.start = lambda: ""
+    assistant.close = lambda: None
+    nav.fix = Fix(0, 0, 5, None, monotonic_ms() - 6000)
+    assistant._automatic()
+    output = BusyOutput()
+    asyncio.run(_pipeline(output, assistant).run(0.4))
+    texts = [event.text for event in output.events]
+    assert texts.count("Location lost. Guidance paused.") == 1

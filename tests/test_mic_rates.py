@@ -63,6 +63,42 @@ def test_live_rate(monkeypatch, rate, channels):
     assert spectrum[498] > 2000 and spectrum[2000] < 15
 
 
+@pytest.mark.parametrize("bad,fails", [({3, 9, 15}, False), (set(range(4, 60)), True)])
+def test_overflow_is_fatal_only_when_sustained(monkeypatch, bad, fails):
+    class Stream:
+        reads = 0
+
+        def __init__(self, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self, size):
+            self.reads += 1
+            return np.zeros((size, 1), np.float32), self.reads in bad
+
+    monkeypatch.setitem(
+        sys.modules,
+        "sounddevice",
+        SimpleNamespace(InputStream=Stream, PortAudioError=PortAudioError),
+    )
+    counted = []
+    source = microphone(1, lambda: 0, Event(), on_overflow=lambda: counted.append(1))
+    if fails:
+        with pytest.raises(OSError, match="overflow"):
+            for _ in range(8):
+                next(source)
+        assert len(counted) == 10
+    else:
+        for _ in range(8):
+            next(source)
+        assert len(counted) == 3
+
+
 def test_busy_input(monkeypatch):
     def busy(**kwargs):
         raise PortAudioError("busy", -9985)

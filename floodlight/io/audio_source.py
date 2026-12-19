@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable, Generator, Iterable, Iterator
 from pathlib import Path
 from threading import Event
@@ -72,6 +73,7 @@ def microphone(
     stop: Event,
     *,
     on_read: Callable[[int, int, int], None] | None = None,
+    on_overflow: Callable[[], None] | None = None,
 ) -> Generator[AudioWindow, None, None]:
     """Yield live mono windows timestamped with the monotonic clock."""
     import sounddevice as sd
@@ -89,10 +91,16 @@ def microphone(
                 yield rate, 2
 
     def blocks(stream: sd.InputStream, rate: int) -> Iterator[NDArray[np.float32]]:
+        recent: deque[bool] = deque(maxlen=20)
         while not stop.is_set():
             samples, overflowed = stream.read(rate // 10)
-            if overflowed:
-                raise OSError("Microphone input overflow.")
+            recent.append(bool(overflowed))
+            if overflowed and on_overflow:
+                on_overflow()
+            # Isolated overflows lose little audio. Fail once half of the last
+            # two seconds is affected.
+            if sum(recent) >= 10:
+                raise OSError("Sustained microphone input overflow.")
             if on_read:
                 on_read(clock(), rate, samples.shape[1])
             yield np.mean(samples, axis=1, dtype=np.float32)

@@ -182,6 +182,8 @@ def model_processors(
             terrain.near,
             corridor.width_frac_near,
             corridor.width_frac_far,
+            # Tolerate one dropped result at the throttled depth rate.
+            max(750, 2.5 * 2000 / terrain.rate_hz),
         )
         engine = TerrainHazards(rules)
 
@@ -276,6 +278,17 @@ class DesktopPipeline:
         self._depth = _Job[Frame]("Depth model", self._stop, clock, limit)
         self._sound = _Job[AudioWindow]("Audio model", self._stop, clock, limit)
         self._throttle = 0
+        self._depth_resumed_ms = 0
+
+    def _depth_interval_ms(self) -> float:
+        return (2000 if self._throttle else 1000) / self._settings.hazards.terrain.rate_hz
+
+    def _set_throttle(self, level: int, t_ms: int) -> None:
+        """Apply a throttle level, restarting depth freshness when depth returns."""
+        if self._throttle >= 3 > level:
+            self._freshness["depth"] = Freshness(self._settings.runtime.depth_max_age_ms)
+            self._depth_resumed_ms = t_ms
+        self._throttle = level
 
     @property
     def unavailable(self) -> bool:
@@ -298,7 +311,13 @@ class DesktopPipeline:
         return (
             wav(source, stop, replay)
             if isinstance(source, Path)
-            else microphone(source, self._clock, stop, on_read=self._read_block)
+            else microphone(
+                source,
+                self._clock,
+                stop,
+                on_read=self._read_block,
+                on_overflow=lambda: self.timings.count("mic_input_overflow"),
+            )
         )
 
     def _capture_camera(self, replay: ReplayClock) -> None:
@@ -334,8 +353,7 @@ class DesktopPipeline:
             if (
                 self._processors.depth is not None
                 and throttle < 3
-                and frame.t_ms - last_depth_ms
-                >= (2000 if throttle else 1000) / self._settings.hazards.terrain.rate_hz
+                and frame.t_ms - last_depth_ms >= self._depth_interval_ms()
             ):
                 if self._depth.inbox.put((self._clock(), frame)):
                     self.timings.count("depth_queue_overflow")
@@ -493,7 +511,11 @@ class DesktopPipeline:
                 and not source.fault
                 and signal.bad_kind != "camera_frozen"
                 and self._freshness[modality].stale(
-                    t_ms, signal.start_ms + (960 if modality == "audio" else 0)
+                    t_ms,
+                    max(signal.start_ms, self._depth_resumed_ms)
+                    if modality == "depth"
+                    else signal.start_ms + (960 if modality == "audio" else 0),
+                    self._depth_interval_ms() if modality == "depth" else 0,
                 )
             ):
                 issues[job.name] = worker_issue(job.name, "stale")
@@ -670,10 +692,11 @@ class DesktopPipeline:
                         if event.message_id == "resumed" and (not live or not was_ready):
                             continue
                         self._notice(event, now)
-                    if watchdog.overload(now, 100):
-                        self._throttle = watchdog.throttle
-                        if self._throttle == 1:
-                            self._notice(HealthEvent("overload", "overload"), now)
+                    raised = watchdog.overload(now, 100)
+                    if watchdog.throttle != self._throttle:
+                        self._set_throttle(watchdog.throttle, now)
+                    if raised and self._throttle == 1:
+                        self._notice(HealthEvent("overload", "overload"), now)
                 now = self._clock()
                 if assistant:
                     if assistant.quit.is_set():
@@ -686,6 +709,8 @@ class DesktopPipeline:
                             self._output.stop()
                     if not assistant.nav.guide or assistant.nav.current() is None:
                         self._arbiter.cancel_prefix("nav:")
+                    if not assistant.nav.guide or assistant.nav.current() is not None:
+                        self._arbiter.cancel_prefix("navstate:")
                     if not assistant.available:
                         self._arbiter.cancel_prefix("person:")
                     for reply in assistant.replies.drain():
@@ -693,7 +718,10 @@ class DesktopPipeline:
                             continue
                         if reply.dedupe_key.startswith("person:") and not assistant.available:
                             continue
-                        if reply.dedupe_key.startswith("nav:") and not assistant.nav.guide:
+                        if (
+                            reply.dedupe_key.startswith(("nav:", "navstate:"))
+                            and not assistant.nav.guide
+                        ):
                             continue
                         self._arbiter.submit(reply, now)
                 selected = self._arbiter.pop(now, self._output.severity)

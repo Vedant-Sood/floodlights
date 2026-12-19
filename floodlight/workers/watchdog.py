@@ -42,7 +42,10 @@ class Watchdog:
         self.microphone = SignalHealth(t_ms)
         self._latencies: deque[tuple[int, int]] = deque(maxlen=400)
         self._overloaded_since: int | None = None
+        self._healthy_since: int | None = None
         self._last_throttle = t_ms
+        self._last_recovery: int | None = None
+        self._recovery_ms = 30_000
         self.throttle = 0
 
     def report_latency(self, t_ms: int, latency_ms: int) -> None:
@@ -50,17 +53,35 @@ class Watchdog:
         self._latencies.append((t_ms, latency_ms))
 
     def overload(self, t_ms: int, budget_ms: float) -> bool:
-        """Increase throttle one step per sustained five-second overload."""
+        """Return whether sustained overload raised the throttle one step.
+
+        Sustained fast inference lowers it again. Each relapse soon after a
+        recovery doubles the wait, so a marginal CPU doesn't toggle alerts.
+        """
         while self._latencies and self._latencies[0][0] < t_ms - 5000:
             self._latencies.popleft()
         values = sorted(elapsed for _, elapsed in self._latencies)
-        overloaded = len(values) >= 4 and values[int(0.95 * (len(values) - 1))] > budget_ms
-        if not overloaded:
+        p95 = values[int(0.95 * (len(values) - 1))] if len(values) >= 4 else None
+        if p95 is None or p95 > 0.8 * budget_ms:
+            self._healthy_since = None
+        elif self._healthy_since is None:
+            self._healthy_since = t_ms
+        if (
+            self.throttle
+            and self._healthy_since is not None
+            and t_ms - max(self._last_throttle, self._healthy_since) >= self._recovery_ms
+        ):
+            self._last_throttle = self._last_recovery = t_ms
+            self.throttle -= 1
+        if p95 is None or p95 <= budget_ms:
             self._overloaded_since = None
             return False
         if self._overloaded_since is None:
             self._overloaded_since = t_ms
         if self.throttle < 3 and t_ms - max(self._last_throttle, self._overloaded_since) >= 5000:
+            if self._last_recovery is not None and t_ms - self._last_recovery < 60_000:
+                self._recovery_ms = min(2 * self._recovery_ms, 480_000)
+            self._last_recovery = None
             self._last_throttle = t_ms
             self.throttle += 1
             return True

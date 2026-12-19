@@ -18,6 +18,7 @@ class TerrainRules:
     near: float = 0.82
     corridor_near: float = 0.5
     corridor_far: float = 0.2
+    max_gap_ms: float = 750
 
 
 def normalize(depth: NDArray[np.float32]) -> NDArray[np.float32]:
@@ -51,7 +52,7 @@ class TerrainHazards:
         rows, cols = depth.shape
         if rows < 12 or cols < 10:
             return []
-        if self._previous_ms is not None and t_ms - self._previous_ms > 750:
+        if self._previous_ms is not None and t_ms - self._previous_ms > self._rules.max_gap_ms:
             self._streaks.clear()
         self._previous_ms = t_ms
         rules = self._rules

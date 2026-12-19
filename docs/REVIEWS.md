@@ -155,3 +155,32 @@ Inspect-view produced chair labels then obstacle candidates on generated
 MJPEG. Reviewed crowd suppression, motion, time gaps, clipped inputs, no
 signal interpretation and the separation of rule candidates from playback.
 The inspection tool is diagnostic only. See PERCEPTION.md for limits.
+
+## Cloud review follow-up on d04d843
+
+Nine findings were confirmed. Main at f37e909 had already fixed two of them,
+detector input and microphone stall timing, and its versions are kept. The
+tenth, a missing lockfile and tests in CI, came from the partial review branch.
+
+- Independent check of the detector input. The old normalized RGB scored at or
+  below 0.003 on three real photos. With BGR 0-255 the adapter found the visible
+  people, bus, dog, bicycle and car with plausible boxes. This is a real-input
+  sanity check, not Tier C accuracy evidence.
+- Offline mode permits a loopback connect only inside socketpair, which the
+  Windows event loop needs. Other loopback connects remain blocked. Tested
+  with an emulated socketpair on Linux. Windows remains unverified.
+- Throttling steps down after 30 s of vision p95 at or below 80 ms. A relapse
+  within 60 s doubles the wait, up to 8 minutes. Depth freshness restarts when
+  terrain resumes.
+- Isolated microphone overflows are counted as mic_input_overflow. Ten in the
+  last 20 reads still fail. No live microphone was used.
+- Location loss notices survive other speech and are dropped on recovery.
+  OSRM arrival modifiers are ignored. Spoken choices accept punctuation.
+  OSRM and speech were simulated.
+- Terrain persistence and depth staleness allow for the configured rate. At
+  the default 5 Hz, streaks now tolerate 1000 ms gaps instead of 750 ms, and
+  depth staleness is reported after 950 ms instead of 750 ms.
+
+Locked Nox passed 109 tests on Linux Python 3.11 and 3.12 after rebasing.
+Before rebasing, a 10 s generated bench on a 16-thread CPU gave p95 inference times of 15 ms vision, 98 ms depth
+and 4 ms audio. This is not a comparison with earlier hardware.

@@ -136,7 +136,11 @@ class Maps:
                 maneuver = step.get("navigationInstruction", {}).get("maneuver", "")
                 geometry = step["polyline"]["geoJsonLinestring"]
             else:
-                maneuver = step["maneuver"].get("modifier", step["maneuver"]["type"])
+                # Arrival modifiers give the side of the street, not a turn.
+                kind = step["maneuver"]["type"]
+                maneuver = (
+                    kind if kind in {"arrive", "depart"} else step["maneuver"].get("modifier", kind)
+                )
                 geometry = step["geometry"]
             if points and maneuver.casefold() not in {"arrive", "destination"}:
                 actions[len(points) - 1] = _maneuver(maneuver)
