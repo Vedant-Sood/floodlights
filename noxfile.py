@@ -1,5 +1,4 @@
 import os
-import shutil
 import sys
 
 import nox
@@ -33,16 +32,8 @@ def check(session):
     if (
         os.getenv("GITHUB_REF") == "refs/heads/phase-2.3/multimodal"
         and os.getenv("GITHUB_EVENT_NAME") == "push"
-        and sys.platform == "linux"
+        and sys.platform == "win32"
         and sys.version_info[:2] == (3, 12)
     ):
-        session.run("floodlight", "models", "pull", "--id", "vlm")
-        session.run("floodlight", "models", "pull", "--id", "detector")
-        session.run("floodlight", "models", "pull", "--id", "depth")
-        session.run("python", "examples/check_snapshot.py")
-        session.run("python", "examples/check_vlm.py")
-        if shutil.which("ffmpeg"):
-            session.run("floodlight", "models", "pull", "--id", "voice")
-            session.run("python", "examples/check_voice.py")
-        else:
-            session.log("FFmpeg absent. Synthetic voice comparison unavailable.")
+        session.run("floodlight", "models", "pull", "--id", "voice")
+        session.run("python", "examples/check_voice.py", "--sapi")

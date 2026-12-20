@@ -24,6 +24,7 @@ def test_command_corpus():
     corpus = {
         "ahead": "ahead|what's ahead|what is ahead|whats ahead?|what is in front of me",
         "describe": "describe|describe the scene|describe my surroundings|scene|what do you see",
+        "snapshot": "look closer|check snapshot|analyze snapshot",
         "read": "read|read this|read text|read the text|read it|what does this say",
         "who": "who|whó is here|who's here|who is nearby|who is there|who do you see",
         "where": "where am I|where are we|location|current location|my location",
