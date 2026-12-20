@@ -236,3 +236,34 @@ Record the Git revision, OS, device choices, observed warning messages,
 resource growth, stale results, drops and p95 timings. Inference timings
 exclude physical event onset and acoustic delivery. Review diagnostics for
 private information before sharing.
+
+## Isolate Linux capture and speech recognition
+
+In a stationary setup, check the input meter in your system sound settings.
+PipeWire uses the system default recording source. Confirm it is the intended
+microphone before enabling capture. Do not select a playback monitor.
+
+```sh
+wpctl status
+wpctl get-volume @DEFAULT_AUDIO_SOURCE@
+command -v pw-record
+uv run --locked floodlight mic-test --mic pw-record
+uv run --locked floodlight models pull --id voice
+uv run --locked floodlight mic-test --mic pw-record --voice
+uv run --locked floodlight run --interactive --mic pw-record --camera 0 --max-seconds 90
+```
+
+The first test needs no voice model. Speak while it measures levels. A quiet
+result can mean mute, the wrong source or low gain. The second test asks for
+“status” and reports only whether the command matched. No command executes
+and no samples or transcript are stored. In live mode press Enter and wait
+for the listening cue before saying a command. Typed commands also work.
+
+The explicit Linux option uses the local PipeWire utility with raw PCM on a
+private pipe. It requests a 16 kHz mono stream from PipeWire, which may
+resample from the physical device rate. PortAudio remains the default and
+tries the advertised device rate first. Compare with `--mic default` or
+the current input number from `uv run --locked python -m sounddevice`.
+There is no automatic switch to a different microphone. Use `--no-mic`
+for keyboard and vision only. Real capture, device loss and acoustic timing
+still require verification on the target laptop.

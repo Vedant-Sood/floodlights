@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -136,13 +137,15 @@ def doctor(config: Path | None = None, tone: bool = False, probe_camera: bool = 
 
 
 @app.command("mic-test")
-def mic_test(mic: str | None = None, config: Path | None = None) -> None:
+def mic_test(mic: str | None = None, config: Path | None = None, voice: bool = False) -> None:
     """Test the live capture adapter without opening the camera or storing sound."""
     from contextlib import closing
     from threading import Event, Thread
 
+    import numpy as np
+
     from floodlight.core.hazards.audio import loudness_db
-    from floodlight.io.audio_source import microphone
+    from floodlight.io.audio_source import HOP, microphone
 
     protect_offline_process()
     name = mic if mic is not None else _settings(config).audio.input
@@ -151,34 +154,55 @@ def mic_test(mic: str | None = None, config: Path | None = None) -> None:
     levels: list[float] = []
     errors: list[str] = []
     formats: list[tuple[int, int]] = []
+    speech: list[np.ndarray] = []
+    previous: int | None = None
+    if voice and not _report_models("voice"):
+        typer.echo("Install voice files with floodlight models pull --id voice.", err=True)
+        raise typer.Exit(1)
 
     def opened(stamp: int, rate: int, channels: int) -> None:
         if not formats:
             formats.append((rate, channels))
 
     def measure() -> None:
+        nonlocal previous
         try:
             with closing(microphone(device, monotonic_ms, stop, on_read=opened)) as source:
                 for window in source:
-                    levels.append(loudness_db(window.pcm16k))
+                    if previous is not None and previous != window.segment:
+                        speech.clear()
+                        levels.clear()
+                    previous = window.segment
+                    if voice:
+                        speech.append(window.pcm16k[-HOP:] if speech else window.pcm16k)
+                    levels.append(loudness_db(window.pcm16k - window.pcm16k.mean()))
                     if len(levels) == 7:
                         break
         except Exception as error:
             code = error.args[1] if len(error.args) > 1 and isinstance(error.args[1], int) else None
             errors.append(type(error).__name__ + (f" ({code})" if code is not None else ""))
 
-    typer.echo("Speak for four seconds. Testing audio input only.")
+    backend = "PipeWire via pw-record" if device == "pw-record" else "PortAudio"
+    typer.echo(f"Input backend: {backend}.")
+    if voice:
+        typer.echo("Say status once in the next four seconds. No command will run.")
+    else:
+        typer.echo("Speak for four seconds. Testing audio input only.")
     thread = Thread(target=measure, daemon=True)
     thread.start()
     try:
         thread.join(timeout=8)
     finally:
         stop.set()
+        thread.join(timeout=1)
     if thread.is_alive() or errors or len(levels) != 7:
         reason = errors[0] if errors else "capture timed out or stopped"
-        typer.echo(
-            f"Microphone test failed ({reason}). Check permissions and try another --mic.", err=True
-        )
+        typer.echo(f"Microphone test failed ({reason}). Check input permissions.", err=True)
+        if sys.platform.startswith("linux"):
+            if device == "pw-record":
+                typer.echo("Check pw-record and wpctl status. Try --mic default.", err=True)
+            else:
+                typer.echo("Try floodlight mic-test --mic pw-record on PipeWire.", err=True)
         raise typer.Exit(1)
     rate, channels = formats[0]
     typer.echo(f"Input {rate} Hz, {channels} channel(s). Window levels in dBFS")
@@ -186,6 +210,19 @@ def mic_test(mic: str | None = None, config: Path | None = None) -> None:
     if max(levels) < -85:
         typer.echo("Very quiet input. Check mute, volume and selected device.", err=True)
         raise typer.Exit(1)
+    if voice:
+        from floodlight.core.intents import parse
+        from floodlight.models.adapters.commands import transcribe
+
+        try:
+            matched = parse(transcribe(np.concatenate(speech))).action == "status"
+        except Exception as error:
+            typer.echo(f"Capture worked. Voice model failed ({type(error).__name__}).", err=True)
+            raise typer.Exit(1) from error
+        if not matched:
+            typer.echo("Capture worked. Status was not recognized. Try again or type it.", err=True)
+            raise typer.Exit(1)
+        typer.echo("Status recognized. No command executed.")
 
 
 @app.command()

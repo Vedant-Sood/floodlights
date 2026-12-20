@@ -12,6 +12,10 @@ class PortAudioError(Exception):
     pass
 
 
+def _mono_input(device, kind):
+    return dict(default_samplerate=16000, max_input_channels=1)
+
+
 @pytest.mark.parametrize("rate,channels", [(16000, 1), (48000, 1), (44100, 2)])
 def test_live_rate(monkeypatch, rate, channels):
     calls = []
@@ -55,7 +59,7 @@ def test_live_rate(monkeypatch, rate, channels):
     first = next(source).pcm16k
     second = next(source).pcm16k
     source.close()
-    assert calls[0] == (16000, 1) and calls[-1] == (rate, channels)
+    assert calls[0] == (rate, 1) and calls[-1] == (rate, channels)
     assert closed and first.shape == (WINDOW,) and first.dtype == np.float32
     np.testing.assert_array_equal(first[WINDOW // 2 :], second[: WINDOW // 2])
     # A 12 kHz tone would alias to 4 kHz without low-pass filtering.
@@ -84,7 +88,9 @@ def test_overflow_is_fatal_only_when_sustained(monkeypatch, bad, fails):
     monkeypatch.setitem(
         sys.modules,
         "sounddevice",
-        SimpleNamespace(InputStream=Stream, PortAudioError=PortAudioError),
+        SimpleNamespace(
+            InputStream=Stream, PortAudioError=PortAudioError, query_devices=_mono_input
+        ),
     )
     counted = []
     source = microphone(1, lambda: 0, Event(), on_overflow=lambda: counted.append(1))
@@ -104,7 +110,9 @@ def test_busy_input(monkeypatch):
         raise PortAudioError("busy", -9985)
 
     monkeypatch.setitem(
-        sys.modules, "sounddevice", SimpleNamespace(InputStream=busy, PortAudioError=PortAudioError)
+        sys.modules,
+        "sounddevice",
+        SimpleNamespace(InputStream=busy, PortAudioError=PortAudioError, query_devices=_mono_input),
     )
     with pytest.raises(PortAudioError, match="busy"):
         next(microphone(12, lambda: 0, Event()))
@@ -117,7 +125,9 @@ def test_capture_health_observes_short_reads(monkeypatch):
     stream = Mock()
     stream.read.return_value = (np.ones((1600, 1), np.float32), False)
     monkeypatch.setitem(
-        sys.modules, "sounddevice", SimpleNamespace(InputStream=lambda **kw: nullcontext(stream))
+        sys.modules,
+        "sounddevice",
+        SimpleNamespace(InputStream=lambda **kw: nullcontext(stream), query_devices=_mono_input),
     )
     readings = []
     source = microphone(None, lambda: 1000, Event(), on_read=lambda *args: readings.append(args))

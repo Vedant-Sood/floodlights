@@ -78,7 +78,7 @@ def test_mic_test(monkeypatch):
         assert device == 12
         for _ in range(60):
             on_read(clock(), 48000, 1)
-            yield AudioWindow(clock(), np.full(15360, 0.2, np.float32))
+            yield AudioWindow(clock(), np.tile(np.array([-0.2, 0.2], np.float32), 7680))
 
     monkeypatch.setattr("floodlight.io.audio_source.microphone", capture)
     result = CliRunner().invoke(app, ["mic-test", "--mic", "12"])

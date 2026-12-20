@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable, Generator, Iterable, Iterator
+from contextlib import closing
 from itertools import groupby
 from pathlib import Path
 from threading import Event
@@ -68,6 +69,18 @@ def _mono16(blocks: Iterable[NDArray[np.float32]], rate: int) -> Iterator[NDArra
         yield np.interp(positions, grid, filtered).astype(np.float32)
 
 
+def _downmix(samples: NDArray[np.float32]) -> NDArray[np.float32]:
+    """Preserve the input when a stereo array presents opposite polarities."""
+    if not np.isfinite(samples).all():
+        raise OSError("Non-finite microphone data.")
+    mono = np.mean(samples, axis=1, dtype=np.float32)
+    if samples.shape[1] == 2:
+        powers = np.mean(np.square(samples), axis=0)
+        if np.mean(np.square(mono)) < 0.0625 * max(powers):
+            return np.asarray(samples[:, int(np.argmax(powers))], dtype=np.float32)
+    return mono
+
+
 def microphone(
     device: int | str | None,
     clock: Clock,
@@ -77,17 +90,30 @@ def microphone(
     on_overflow: Callable[[], None] | None = None,
 ) -> Generator[AudioWindow, None, None]:
     """Yield live mono windows timestamped with the monotonic clock."""
+    if device == "pw-record":
+        from floodlight.io.linux_mic import pipewire_blocks
+
+        with closing(pipewire_blocks(stop)) as source:
+
+            def captured() -> Iterator[NDArray[np.float32]]:
+                for block in source:
+                    if on_read:
+                        on_read(clock(), SAMPLE_RATE, 1)
+                    yield block
+
+            for _, sample in windows(captured()):
+                yield AudioWindow(clock(), sample)
+        return
+
     import sounddevice as sd
 
     def formats() -> Iterator[tuple[int, int]]:
-        yield SAMPLE_RATE, 1
         info = sd.query_devices(device, "input")
         native = int(info["default_samplerate"])
         for rate in dict.fromkeys((native, 48000, 44100, SAMPLE_RATE)):
             if not SAMPLE_RATE <= rate <= 192000 or rate % 10:
                 continue
-            if rate != SAMPLE_RATE:
-                yield rate, 1
+            yield rate, 1
             if info["max_input_channels"] >= 2:
                 yield rate, 2
 
@@ -107,7 +133,7 @@ def microphone(
                 raise OSError("Sustained microphone input overflow.")
             if on_read:
                 on_read(clock(), rate, samples.shape[1])
-            yield segment, np.mean(samples, axis=1, dtype=np.float32)
+            yield segment, _downmix(samples)
 
     for rate, channels in formats():
         try:
