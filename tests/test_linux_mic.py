@@ -109,3 +109,58 @@ def test_mic_test_voice_is_read_only_and_private(monkeypatch, answer, code):
     assert result.exit_code == code, result.output
     assert "private phrase" not in result.output
     assert "recognized" in result.output
+
+
+def test_select_internal_source_with_headphones_connected(monkeypatch):
+    import json
+
+    def node(name, description, kind="Audio/Source"):
+        return {
+            "type": "PipeWire:Interface:Node",
+            "info": {
+                "props": {"node.name": name, "node.description": description, "media.class": kind}
+            },
+        }
+
+    nodes = [
+        node("bluez_input.headphones", "Headset Mono Microphone"),
+        node("alsa_output.speaker", "Speaker", "Audio/Sink"),
+        node("alsa_input.pci-dmic", "Raptor Lake Digital Microphone"),
+    ]
+    monkeypatch.setattr(linux_mic, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr("floodlight.cli.protect_offline_process", lambda: None)
+
+    def dump(command, **kwargs):
+        assert command == ["pw-dump"]
+        return SimpleNamespace(stdout=json.dumps(nodes))
+
+    monkeypatch.setattr(linux_mic.subprocess, "run", dump)
+    result = CliRunner().invoke(app, ["mic-list"])
+    assert result.exit_code == 0 and "pw-record:built-in" in result.output
+    assert "speaker" not in result.output.lower()
+    assert "--target=alsa_input.pci-dmic" in linux_mic.target_args("built-in")
+    assert "--target=bluez_input.headphones" in linux_mic.target_args("bluez_input.headphones")
+    nodes.append(node("alsa_input.pci-dmic2", "Second digital mic"))
+    with pytest.raises(OSError):
+        linux_mic.target_args("built-in")
+    with pytest.raises(OSError):
+        linux_mic.target_args("missing")
+    assert linux_mic.target_args(None) == []
+
+
+def test_named_source_is_forwarded_and_closed(monkeypatch):
+    seen = []
+
+    def capture(stop, target):
+        seen.append(target)
+        try:
+            while True:
+                yield np.ones(1600, np.float32)
+        finally:
+            seen.append("closed")
+
+    monkeypatch.setattr(linux_mic, "pipewire_blocks", capture)
+    source = microphone("pw-record:built-in", lambda: 1, Event())
+    next(source)
+    source.close()
+    assert seen == ["built-in", "closed"]

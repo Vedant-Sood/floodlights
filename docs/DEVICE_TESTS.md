@@ -267,3 +267,24 @@ the current input number from `uv run --locked python -m sounddevice`.
 There is no automatic switch to a different microphone. Use `--no-mic`
 for keyboard and vision only. Real capture, device loss and acoustic timing
 still require verification on the target laptop.
+
+### Headphones connected
+
+Playback and recording can use different devices. Headphones can change the
+default input. Bluetooth music mode may expose no headset mic. Keep your
+headphones connected and list the active PipeWire sources without recording.
+
+```sh
+uv run --locked floodlight mic-list
+uv run --locked floodlight mic-test --mic pw-record:built-in
+uv run --locked floodlight mic-test --mic pw-record:built-in --voice
+uv run --locked floodlight run --interactive --mic pw-record:built-in --camera 0 --max-seconds 90
+```
+
+Use the built-in shortcut only when the list offers it. It requires exactly
+one ALSA source with a recognizable internal microphone label. Otherwise use
+the exact `--mic pw-record:...` argument shown for your chosen source. If the
+built-in mic is absent, check the audio profile or port in desktop settings.
+Some analog jacks share one source with the internal mic. Floodlight cannot
+select a port that PipeWire does not expose. These commands do not change
+your system default. Keep device names private.

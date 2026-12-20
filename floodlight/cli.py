@@ -136,6 +136,27 @@ def doctor(config: Path | None = None, tone: bool = False, probe_camera: bool = 
         typer.echo(f"Audio device discovery or tone failed ({type(error).__name__}).", err=True)
 
 
+@app.command("mic-list")
+def mic_list() -> None:
+    """List PipeWire capture choices without recording or changing desktop settings."""
+    from floodlight.io.linux_mic import sources
+
+    protect_offline_process()
+    try:
+        inputs = sources()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        typer.echo("Cannot list PipeWire inputs. Check pw-dump or run floodlight doctor.", err=True)
+        raise typer.Exit(1) from None
+    if not inputs:
+        typer.echo("No PipeWire inputs. Check headset profile and permissions.", err=True)
+        raise typer.Exit(1)
+    for source in inputs:
+        typer.echo(f"{source.description}  --mic pw-record:{source.name}")
+    if sum(source.internal for source in inputs) == 1:
+        typer.echo("Built-in microphone candidate: --mic pw-record:built-in")
+    typer.echo("System default input: --mic pw-record")
+
+
 @app.command("mic-test")
 def mic_test(mic: str | None = None, config: Path | None = None, voice: bool = False) -> None:
     """Test the live capture adapter without opening the camera or storing sound."""
@@ -182,7 +203,8 @@ def mic_test(mic: str | None = None, config: Path | None = None, voice: bool = F
             code = error.args[1] if len(error.args) > 1 and isinstance(error.args[1], int) else None
             errors.append(type(error).__name__ + (f" ({code})" if code is not None else ""))
 
-    backend = "PipeWire via pw-record" if device == "pw-record" else "PortAudio"
+    pipewire = name.partition(":")[0] == "pw-record"
+    backend = "PipeWire via pw-record" if pipewire else "PortAudio"
     typer.echo(f"Input backend: {backend}.")
     if voice:
         typer.echo("Say status once in the next four seconds. No command will run.")
@@ -199,8 +221,8 @@ def mic_test(mic: str | None = None, config: Path | None = None, voice: bool = F
         reason = errors[0] if errors else "capture timed out or stopped"
         typer.echo(f"Microphone test failed ({reason}). Check input permissions.", err=True)
         if sys.platform.startswith("linux"):
-            if device == "pw-record":
-                typer.echo("Check pw-record and wpctl status. Try --mic default.", err=True)
+            if pipewire:
+                typer.echo("Check pw-record, wpctl status and floodlight mic-list.", err=True)
             else:
                 typer.echo("Try floodlight mic-test --mic pw-record on PipeWire.", err=True)
         raise typer.Exit(1)
