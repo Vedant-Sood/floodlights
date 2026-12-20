@@ -96,7 +96,8 @@ def test_voice_features_decode_and_invalid(monkeypatch):
 def test_opt_in_only():
     assert not Settings().people.enabled
     optional = registry(optional=True)
-    assert set(optional) - set(registry()) == {"voice", "decoder", "vocab", "yunet", "sface"}
+    expected = {"voice", "decoder", "vocab", "yunet", "sface", "tiny"}
+    assert set(optional) - set(registry()) == expected
     assert sum(s.size_bytes for s in optional.values()) < 300000000
 
 

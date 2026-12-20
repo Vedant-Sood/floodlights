@@ -38,3 +38,11 @@
   input_shape: []
   preprocessing: Whisper tiny.en byte BPE JSON
   labels_file: null
+- id: tiny
+  url: https://huggingface.co/inference4j/yolox-tiny/resolve/26fe469d123768f9644f692b7870915d74994bdc/model.onnx
+  sha256: 427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7
+  size_bytes: 20219662
+  license: Apache-2.0
+  input_shape: [1, 3, 416, 416]
+  preprocessing: Float32 BGR 0-255, top-left letterbox padded with 114, NCHW.
+  labels_file: coco.yaml
