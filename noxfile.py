@@ -36,4 +36,6 @@ def check(session):
         and sys.version_info[:2] == (3, 12)
     ):
         session.run("floodlight", "models", "pull", "--id", "vlm")
-        session.run("python", "examples/check_vlm.py")
+        session.run("floodlight", "models", "pull", "--id", "detector")
+        session.run("floodlight", "models", "pull", "--id", "depth")
+        session.run("python", "examples/check_snapshot.py")

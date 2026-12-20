@@ -19,6 +19,7 @@ from floodlight.models.adapters.commands import read_text, transcribe
 from floodlight.models.adapters.face import faces
 from floodlight.navigation import Navigation
 from floodlight.storage.face_store import FaceStore, valid_name
+from floodlight.workers.snapshot import Snapshot
 
 HELP = (
     "Type a command or press Enter for four seconds of speech. "
@@ -69,12 +70,15 @@ class Assistant:
         store: FaceStore | None,
         interactive: bool,
         replay: bool,
+        *,
+        multimodal: bool = False,
     ):
         self.settings = settings
         self.nav = nav
         self.store = store
         self.interactive = interactive
         self.replay = replay
+        self.snapshot = Snapshot() if multimodal else None
         self.scene: tuple[Frame, tuple[Detection, ...]] | None = None
         self.available = False
         self.health = "Sensors starting."
@@ -114,6 +118,8 @@ class Assistant:
                 status += " Type a command followed by Enter. Try help or status."
             else:
                 status += " " + HELP
+        if self.snapshot:
+            status += " Experimental snapshots enabled. Say or type look closer."
         self.worker.start()
         return status
 
@@ -121,6 +127,8 @@ class Assistant:
         self.stop.set()
         self.interrupt.set()
         self._cancel_voice()
+        if self.snapshot:
+            self.snapshot.close()
         self.worker.join(timeout=3)
         if self.voice:
             self.voice.join(timeout=0.5)
@@ -315,6 +323,8 @@ class Assistant:
             and last.dedupe_key.startswith(("nav:", "navstate:", "observation:turn:"))
         ):
             return self.nav.next_turn(), True
+        if last and last.dedupe_key.startswith("snapshot:"):
+            return "Use look closer for a new snapshot.", False
         if last and (last.expires_ms > monotonic_ms() or last.dedupe_key.startswith("command:")):
             return last.text, False
         return "No current message to repeat.", False
@@ -332,7 +342,14 @@ class Assistant:
                 return "Type a command and press Enter. Try status, describe or more help."
             return HELP
         if action == "more_help":
-            return MORE
+            return MORE + (" Look closer checks a snapshot." if self.snapshot else "")
+        if action == "snapshot":
+            if self.snapshot is None:
+                return "Snapshots are off. Start with --multimodal or try describe."
+            observed = self.scene
+            if observed is None or self.fresh() is not observed[0]:
+                return "I can't assess the view reliably."
+            return self.snapshot.request(observed[0], {item.label for item in observed[1]})
         if action == "cancel":
             self.interrupt.clear()
             self.cancel.set()

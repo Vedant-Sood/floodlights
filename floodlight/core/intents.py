@@ -15,6 +15,7 @@ class Command:
 _PHRASES = {
     "ahead": "what is ahead|whats ahead|ahead|what is in front of me|whats in front of me",
     "describe": "describe|describe the scene|describe my surroundings|scene|what do you see",
+    "snapshot": "look closer|check snapshot|analyze snapshot",
     "read": "read|read this|read the text|read text|read it|what does this say",
     "who": "who|who is here|whos here|who is nearby|who is there|who do you see",
     "where": "where am i|where are we|location|current location|my location",

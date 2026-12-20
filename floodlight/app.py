@@ -720,8 +720,18 @@ class DesktopPipeline:
                         assistant.cancel.clear()
                         self._arbiter.cancel_prefix("command:")
                         self._arbiter.cancel_prefix("observation:")
+                        if assistant.snapshot:
+                            assistant.snapshot.cancel()
+                            self._arbiter.cancel_prefix("snapshot:")
                         if self._output.severity == Severity.INFO:
                             self._output.stop()
+                    if assistant.snapshot:
+                        paused = self._throttle > 0 or assistant.fresh() is None
+                        result = assistant.snapshot.update(paused, now)
+                        if paused:
+                            self._arbiter.cancel_prefix("snapshot:")
+                        elif result:
+                            self._arbiter.submit(result, now)
                     if not assistant.available:
                         self._arbiter.cancel_prefix("person:")
                     for reply in assistant.replies.drain():
@@ -751,7 +761,11 @@ class DesktopPipeline:
                     self._output.start(selected, now)
                     if assistant and selected.dedupe_key == assistant.voice_key:
                         assistant.cued.set()
-                    if selected.capture_ms is not None:
+                    if selected.capture_ms is not None and selected.dedupe_key.startswith(
+                        "snapshot:"
+                    ):
+                        self.timings.record("snapshot_to_dispatch_ms", now - selected.capture_ms)
+                    elif selected.capture_ms is not None:
                         self.timings.record(
                             "capture_to_desktop_dispatch_ms", now - selected.capture_ms
                         )

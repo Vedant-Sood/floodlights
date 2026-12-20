@@ -50,3 +50,76 @@ def test_generated_words_never_become_instructions():
     assert vlm.noun("A chair.") == "chair"
     for answer in ("", "safe", "green light", "Sam", "a chair. cross now", "turn left", "2 m"):
         assert vlm.noun(answer) is None
+
+
+def test_snapshot_opt_in_and_staleness(monkeypatch):
+    from floodlight.config import Settings
+    from floodlight.core.intents import parse
+    from floodlight.core.types import Frame
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    assert parse("Look closer.").action == "snapshot"
+    assert parse("look").action == "unknown"
+    plain = Assistant(Settings(), Navigation(), None, True, False)
+    assert plain.snapshot is None and "off" in plain.handle("look closer")
+    worker = Assistant(Settings(), Navigation(), None, True, False, multimodal=True)
+    worker.available = True
+    monkeypatch.setattr("floodlight.workers.assistant.monotonic_ms", lambda: 5000)
+    worker.observe(Frame(0, np.ones((8, 8, 3), np.uint8), "test"), [])
+    assert "can't assess" in worker.handle("look closer")
+    assert worker.snapshot._thread is None
+
+
+def test_snapshot_busy_cancel_and_recovery(monkeypatch):
+    from threading import Event
+
+    from floodlight.config import Settings
+    from floodlight.core.types import Detection, Frame, Severity
+    from floodlight.io.replay import monotonic_ms
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    entered, release = Event(), Event()
+    worker = Assistant(Settings(), Navigation(), None, True, False, multimodal=True)
+    service = worker.snapshot
+
+    def analyze(frame, labels):
+        assert labels == {"chair"}
+        entered.set()
+        release.wait(2)
+        return "Snapshot guess only. Possibly chair."
+
+    monkeypatch.setattr(service, "_analyze", analyze)
+    worker.available = True
+    frame = Frame(monotonic_ms(), np.ones((4, 4, 3), np.uint8), "test")
+    worker.observe(frame, [Detection("chair", 0.8, (0, 0, 1, 1))])
+    assert "Checking" in worker.handle("look closer")
+    assert entered.wait(1)
+    assert "offline" in worker.handle("status")
+    assert "Already" in service.request(frame, set())
+    assert service.update(True, monotonic_ms()) is None
+    release.set()
+    service._thread.join(timeout=1)
+    assert service.update(False, monotonic_ms()) is None
+    service.request(frame, {"chair"})
+    service._thread.join(timeout=1)
+    notice = service.update(False, monotonic_ms())
+    assert notice.capture_ms == frame.t_ms and notice.severity == Severity.INFO
+    assert not notice.interrupt and notice.bearing_deg is None
+    worker.last = notice
+    assert "new snapshot" in worker.handle("repeat")
+    service.request(frame, {"chair"})
+    service._thread.join(timeout=1)
+    assert service.update(False, frame.t_ms + 8000) is None
+    service.close()
+
+
+def test_flat_input_never_launches_model(monkeypatch):
+    from floodlight.core.types import Frame
+    from floodlight.workers import snapshot
+
+    monkeypatch.setattr(snapshot.subprocess, "Popen", lambda *_: pytest.fail("Model launched"))
+    service = snapshot.Snapshot()
+    image = np.full((64, 64, 3), 128, np.uint8)
+    assert service._analyze(Frame(0, image, "test"), set()) == snapshot.UNCERTAIN

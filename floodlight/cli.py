@@ -262,6 +262,10 @@ def run(
     max_seconds: Annotated[float, typer.Option(min=0.1, max=3600.0)] = 60,
     config: Path | None = None,
     interactive: bool = False,
+    multimodal: Annotated[
+        bool,
+        typer.Option("--multimodal", help="Enable experimental offline 'look closer' snapshots."),
+    ] = False,
     route: Path | None = None,
     gps: Path | None = None,
     latlon: str | None = None,
@@ -280,6 +284,8 @@ def run(
     elif provider not in {"google", "osm"} or not interactive:
         raise typer.BadParameter("Online maps require --interactive and --provider google or osm.")
 
+    if multimodal and not interactive:
+        raise typer.BadParameter("Use --multimodal with --interactive and request 'look closer'.")
     if camera is not None and video is not None:
         raise typer.BadParameter("Choose --camera or --video.")
     if no_mic and (mic is not None or audio is not None):
@@ -322,7 +328,14 @@ def run(
                 raise typer.BadParameter(
                     "Check saved route and choose one valid location source."
                 ) from error
-            assistant = Assistant(settings, nav, store, interactive, bool(video or audio or gps))
+            assistant = Assistant(
+                settings,
+                nav,
+                store,
+                interactive,
+                bool(video or audio or gps),
+                multimodal=multimodal,
+            )
             assistant.display = emit
             if enroll_name:
                 assistant.commands.put("enroll " + enroll_name)
