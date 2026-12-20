@@ -22,7 +22,7 @@ class ModelSpec(BaseModel, frozen=True):
 
     def path(self, cache: Path) -> Path:
         """Return the version-specific cache entry."""
-        extension = "json" if self.id == "vocab" else "onnx"
+        extension = "json" if self.id in {"vocab", "smol_tokenizer"} else "onnx"
         return cache / f"{self.id}-{self.sha256[:12]}.{extension}"
 
 
@@ -31,11 +31,13 @@ def model_cache() -> Path:
     return Path(user_cache_dir("floodlight")) / "models"
 
 
-def registry(*, optional: bool = False) -> dict[str, ModelSpec]:
+def registry(*, optional: bool = False, multimodal: bool = False) -> dict[str, ModelSpec]:
     """Load the packaged manifest and reject ambiguous IDs."""
     raw = yaml.safe_load((MODEL_DIR / "registry.yaml").read_text(encoding="utf-8"))
     if optional:
         raw.extend(yaml.safe_load((MODEL_DIR / "optional.yaml").read_text(encoding="utf-8")))
+    if multimodal:
+        raw.extend(yaml.safe_load((MODEL_DIR / "multimodal.yaml").read_text(encoding="utf-8")))
     models = TypeAdapter(list[ModelSpec]).validate_python(raw)
     if any(spec.url.scheme != "https" or spec.url.host != "huggingface.co" for spec in models):
         raise ValueError("Model artifacts must use the approved HTTPS registry host.")

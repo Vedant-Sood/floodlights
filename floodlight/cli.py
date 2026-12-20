@@ -53,7 +53,9 @@ def _settings(config: Path | None) -> Settings:
 
 
 def _selected(model_id: str | None) -> list[ModelSpec]:
-    entries = registry(optional=model_id is not None)
+    entries = registry(optional=model_id is not None, multimodal=model_id is not None)
+    if model_id == "vlm":
+        return [entry for name, entry in entries.items() if name.startswith("smol_")]
     if model_id is None:
         return list(entries.values())
     if model_id == "voice":
@@ -76,7 +78,7 @@ def _report_models(model_id: str | None) -> bool:
 @models.command("list")
 def list_models() -> None:
     """List model licenses, expected byte sizes, and installed status."""
-    for spec in registry(optional=True).values():
+    for spec in registry(optional=True, multimodal=True).values():
         status = "installed" if spec.path(model_cache()).is_file() else "missing"
         typer.echo(f"{spec.id}: {spec.license}, {spec.size_bytes} bytes, {status}")
 

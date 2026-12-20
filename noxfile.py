@@ -1,3 +1,6 @@
+import os
+import sys
+
 import nox
 
 nox.options.default_venv_backend = "none"
@@ -6,7 +9,7 @@ nox.options.default_venv_backend = "none"
 @nox.session
 def lint(session):
     session.run("ruff", "check", ".")
-    session.run("ruff", "format", "--check", ".")
+    session.run("ruff", "format", "--diff", ".")
 
 
 @nox.session
@@ -24,3 +27,13 @@ def check(session):
     lint.func(session)
     types.func(session)
     tests.func(session)
+
+    # Explicit development run on this branch only. The normal checks stay offline.
+    if (
+        os.getenv("GITHUB_REF") == "refs/heads/phase-2.3/multimodal"
+        and os.getenv("GITHUB_EVENT_NAME") == "push"
+        and sys.platform == "linux"
+        and sys.version_info[:2] == (3, 12)
+    ):
+        session.run("floodlight", "models", "pull", "--id", "vlm")
+        session.run("python", "examples/check_vlm.py")
