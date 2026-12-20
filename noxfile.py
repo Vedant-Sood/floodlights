@@ -1,4 +1,5 @@
 import os
+import shutil
 import sys
 
 import nox
@@ -19,7 +20,7 @@ def types(session):
 
 @nox.session
 def tests(session):
-    session.run("pytest", "-q")
+    session.run("pytest", "-q", "-rs")
 
 
 @nox.session
@@ -39,3 +40,9 @@ def check(session):
         session.run("floodlight", "models", "pull", "--id", "detector")
         session.run("floodlight", "models", "pull", "--id", "depth")
         session.run("python", "examples/check_snapshot.py")
+        session.run("python", "examples/check_vlm.py")
+        if shutil.which("ffmpeg"):
+            session.run("floodlight", "models", "pull", "--id", "voice")
+            session.run("python", "examples/check_voice.py")
+        else:
+            session.log("FFmpeg absent. Synthetic voice comparison unavailable.")

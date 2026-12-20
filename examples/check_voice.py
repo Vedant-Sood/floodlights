@@ -19,6 +19,7 @@ PROMPTS = {
     "cancel": "cancel",
     "take me to the station": "navigate",
     "where am I": "where",
+    "look closer": "snapshot",
 }
 
 

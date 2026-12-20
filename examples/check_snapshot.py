@@ -1,4 +1,4 @@
-"""Exercise the real CLI with generated moving chair frames and typed commands."""
+"""Check cancellation, recovery and keyboard input with a generated chair video."""
 
 import subprocess
 import tempfile
@@ -45,9 +45,10 @@ def main():
             text=True,
         ) as process:
             try:
-                time.sleep(3)
-                process.stdin.write("look closer\n")
-                process.stdin.flush()
+                for delay, text in ((3, "look closer"), (0.4, "cancel"), (1, "look closer")):
+                    time.sleep(delay)
+                    process.stdin.write(text + "\n")
+                    process.stdin.flush()
                 time.sleep(0.2)
                 output, _ = process.communicate("status\n", timeout=22)
             except BaseException:
@@ -55,10 +56,14 @@ def main():
                 process.wait(timeout=2)
                 raise
         print(output)
-        if process.returncode or "Checking the snapshot." not in output:
-            raise SystemExit("Snapshot did not start.")
-        if "chair in the snapshot" not in output or "Maps offline" not in output:
-            raise SystemExit("Expected a corroborated chair and an independent status response.")
+        started = "Checking the snapshot."
+        result = "Both models suggested chair in the snapshot."
+        if process.returncode or output.count(started) != 2 or output.count(result) != 1:
+            raise SystemExit("Expected two starts and one result after cancellation.")
+        if not output.rfind(started) < output.find("Maps offline") < output.find(result):
+            raise SystemExit("Status did not respond during analysis.")
+        if "Stop. Chair" not in output[output.find(started) :]:
+            raise SystemExit("Expected the detector to continue reporting the chair.")
 
 
 if __name__ == "__main__":
