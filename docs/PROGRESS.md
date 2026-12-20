@@ -97,3 +97,7 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 - Cloud review follow-up on d04d843. Rebased onto f37e909, which already fixed detector input and microphone stall timing. Seven further fixes. Locked Nox passed 109 tests on each Linux interpreter. Detector input sanity-checked on three real photos. See REVIEWS.md. Next recalibrate on labeled footage (B-004) and verify Windows startup and a live microphone.
 
 - PR 4 follow-up from 04e1d49 and 13f5596. Fixed queued navigation, depth recovery and microphone continuity. Linux Python 3.12 passed `uv run --locked nox -s check` with 116 tests. Next verify live recovery and delivery under controlled conditions. See REVIEWS.md.
+
+- The Linux microphone branch passed CI on Ubuntu and Windows. Live PipeWire
+  checks remain open. Phase 2.2 recorded a generated comparison on Ubuntu
+  in reports/detector-development.json. Next evaluate on authorized labels.

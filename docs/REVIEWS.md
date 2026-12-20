@@ -225,3 +225,11 @@ executes no command and prints no transcript.
 Review tests use simulated devices, short pipe reads, EOF, generated stereo
 and a stub recognizer. Verify the live PipeWire session, source permissions,
 overruns and acoustic output on the laptop. No claim of hardware recovery.
+
+## Phase 2.2 review
+
+Both pinned detectors ran on the same three generated images. Confirmed
+matching is one-to-one, malformed boxes are rejected, and repeated timing
+samples do not inflate the number of labeled examples. Keep the faster Nano
+as the provisional live detector. The comparison script runs offline with
+preinstalled models. Removed branch-only provisioning after measurement.

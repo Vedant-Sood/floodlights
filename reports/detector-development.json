@@ -1,0 +1,88 @@
+{
+  "tier": "B",
+  "dataset": "generated development v1",
+  "git": "3c0a5c5f53a1f7ef6d8882301774a5f88038d3d021f5584485c621875fc7c27e",
+  "config": {
+    "thresholds": {
+      "person": 0.4,
+      "bicycle": 0.35,
+      "car": 0.35,
+      "motorcycle": 0.35,
+      "bus": 0.35,
+      "train": 0.35,
+      "truck": 0.35,
+      "traffic light": 0.45,
+      "fire hydrant": 0.45,
+      "stop sign": 0.45,
+      "parking meter": 0.45,
+      "bench": 0.45,
+      "dog": 0.45,
+      "horse": 0.45,
+      "cow": 0.45,
+      "suitcase": 0.45,
+      "chair": 0.45,
+      "potted plant": 0.45
+    },
+    "iou": 0.5,
+    "threads": 1,
+    "repeat": 10
+  },
+  "config_sha256": "26ef562a37e528c59871225bb85112273d5e193cb7ade527960ce27eef798d57",
+  "platform": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+  "machine": "x86_64",
+  "cpu": "",
+  "logical_cpus": 4,
+  "runtime": "ONNX Runtime 1.32.0, CPUExecutionProvider, FP32",
+  "results": [
+    {
+      "model": "detector",
+      "sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+      "bytes": 3659407,
+      "dataset_sha256": "80b0310c2edea3140b165ad02bbc71e95dbe95f8f793bb49d3bed7ac7d02f373",
+      "images": 3,
+      "labeled_objects": 2,
+      "per_class": {
+        "chair": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1
+        }
+      },
+      "load_ms": 31.49,
+      "timed_calls": 30,
+      "detector_ms": {
+        "50": 20.4,
+        "95": 20.59,
+        "99": 20.84,
+        "100": 20.94
+      }
+    },
+    {
+      "model": "tiny",
+      "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "bytes": 20219662,
+      "dataset_sha256": "80b0310c2edea3140b165ad02bbc71e95dbe95f8f793bb49d3bed7ac7d02f373",
+      "images": 3,
+      "labeled_objects": 2,
+      "per_class": {
+        "chair": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1,
+          "recall": 1
+        }
+      },
+      "load_ms": 38.19,
+      "timed_calls": 30,
+      "detector_ms": {
+        "50": 77.41,
+        "95": 77.91,
+        "99": 78.75,
+        "100": 79.05
+      }
+    }
+  ]
+}

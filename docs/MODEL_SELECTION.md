@@ -26,3 +26,18 @@ and embedding without requiring a remote identity service. Neither has been
 evaluated on people here. System Tesseract was available for local generated
 text checks without provisioning RapidOCR. See [model records](../MODELS.md).
 No mobile performance or accuracy ranking is established.
+
+## Phase 2.2 detector comparison
+
+[Generated development run](https://github.com/Vedant-Sood/floodlights/actions/runs/50650192511)
+on Ubuntu x86-64, ONNX Runtime 1.32 CPU, one thread, 30 timed calls per model.
+
+| COCO export | Model bytes | p50 ms | p95 ms | Generated chairs matched |
+| --- | ---: | ---: | ---: | ---: |
+| YOLOX Nano | 3,659,407 | 20.40 | 20.59 | 2 of 2 |
+| YOLOX Tiny | 20,219,662 | 77.41 | 77.91 | 2 of 2 |
+
+Keep Nano on the live path. Tiny is a separately provisioned comparison
+model. The shared drawing and one noise image cannot rank field accuracy.
+Neither mobile RAM nor acoustic latency was measured. See
+[method and limitations](DETECTOR_EVALUATION.md).

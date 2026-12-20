@@ -87,3 +87,11 @@ io/audio_source.py, cli.py, tests/test_linux_mic.py and tests/test_mic_rates.py.
 The optional mic-test --voice path uses the verified local Whisper tiny.en
 ONNX models. Simulated streams and recognition tests cannot verify a live
 source, actual command recognition or physical alert timing.
+
+### Phase 2.2 detector evaluation
+
+VERIFIED_SYNTHETIC. examples/evaluate_detector.py and floodlight/evaluation.py.
+tests/test_detector_evaluation.py covers deterministic matching and malformed
+boxes. The real pinned Nano and Tiny ONNX exports ran on generated images
+under Ubuntu CPU. See reports/detector-development.json. Held-out accuracy,
+seated-person recall, phone resources and physical latency remain unmeasured.

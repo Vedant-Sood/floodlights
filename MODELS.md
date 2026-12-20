@@ -30,3 +30,11 @@ provisioning. No weights are bundled.
 These labels do not establish training data permissions or packaged
 redistribution rights. Tesseract and its English language data are external
 system prerequisites for reading text. Review the installed distribution separately.
+
+### Optional evaluation model
+
+YOLOX Tiny 0.1.1rc0 FP32, Apache-2.0 per the
+[COCO export card](https://huggingface.co/inference4j/yolox-tiny/tree/26fe469d123768f9644f692b7870915d74994bdc).
+Revision, byte count and SHA-256 are in floodlight/models/optional.yaml.
+The offline evaluator compares this export with Nano. No live detector
+switch or redistribution of model weights is included.
