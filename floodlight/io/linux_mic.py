@@ -45,7 +45,8 @@ def pipewire_blocks(stop: Event) -> Generator[NDArray[np.float32], None, None]:
                 samples = np.frombuffer(block, dtype=np.int16).astype(np.float32)
                 block.clear()
                 deadline = time.monotonic() + 1
-                yield samples / 32768
+                samples *= np.float32(1 / 32768)
+                yield samples
     finally:
         process.stdout.close()
         if process.poll() is None:
