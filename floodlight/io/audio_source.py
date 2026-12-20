@@ -90,10 +90,11 @@ def microphone(
     on_overflow: Callable[[], None] | None = None,
 ) -> Generator[AudioWindow, None, None]:
     """Yield live mono windows timestamped with the monotonic clock."""
-    if device == "pw-record":
+    if isinstance(device, str) and device.partition(":")[0] == "pw-record":
         from floodlight.io.linux_mic import pipewire_blocks
 
-        with closing(pipewire_blocks(stop)) as source:
+        _, separator, name = device.partition(":")
+        with closing(pipewire_blocks(stop, name if separator else None)) as source:
 
             def captured() -> Iterator[NDArray[np.float32]]:
                 for block in source:
