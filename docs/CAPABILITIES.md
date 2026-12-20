@@ -16,13 +16,13 @@ Tier C is not evaluated.
 | Priority, phrasing and deduplication | VERIFIED_SYNTHETIC | `core/arbiter.py`, `core/phrasing.py`, `tests/test_alerts.py`, `tests/test_pipeline.py` | Simulated speech process preemption. Measure physical earcon preemption and warning lead time. |
 | Earcons, speech and output recovery | IMPLEMENTED_UNVERIFIED | `io/audio_out.py`, `io/tts_child.py`, `io/earcons.py`, `output-test`, `training`, `tests/test_alerts.py` | Linux runner has no PortAudio runtime. Software playback cannot confirm acoustic delivery. Verify eSpeak/SAPI and optional Piper. |
 | Model installation and runtime | VERIFIED_SYNTHETIC | `models/`, `tests/test_model_runtime.py`, `tests/test_model_adapters.py`, Tier B | All three pinned models verified on CPU. GPU and DirectML unverified. |
-| Visual detection, tracking and collision cues | VERIFIED_SYNTHETIC | `workers/vision.py`, `core/tracker.py`, `core/hazards/vision.py`, `tests/test_hazard_scenarios.py` | Feature flow uses background motion and predicted corridor entry. No field accuracy evidence. See benchmark for stale results. |
+| Visual detection, tracking and collision cues | VERIFIED_SYNTHETIC | `workers/vision.py`, `core/tracker.py`, `core/hazards/vision.py`, `tests/test_hazard_scenarios.py` | Feature flow uses background motion and predicted corridor entry. No field accuracy evidence. See benchmark for stale results. Preprocessing corrected after a real-photo check; thresholds pending (B-004). |
 | Calibration and distance | VERIFIED_SYNTHETIC | `core/calibration.py`, `calibration_profile.py`, `calibrate`, `tests/test_hazard_scenarios.py::test_ttc_and_distance_math` | Supports approximate and measured profiles, checks mount/source, and does not validate physical calibration automatically. |
 | Experimental traffic signal colors | VERIFIED_SYNTHETIC | `workers/vision.py`, `tests/test_hazard_scenarios.py::test_signal_color_is_diagnostic_only` | Developer diagnostics default off, with no crossing instructions. Pedestrian signal classifier not started. |
 | Relative terrain | VERIFIED_SYNTHETIC | `core/hazards/terrain.py`, Depth Anything V2 Small, `tests/test_hazard_scenarios.py::test_synthetic_terrain` | Relative estimates only. Curbs, poles, stairs and overhangs require real input validation. |
 | Audio events and fusion | VERIFIED_SYNTHETIC | `core/hazards/audio.py`, `core/fusion.py`, YAMNet, `tests/test_hazard_scenarios.py` | Mono cue is independent of visual tracks. Directional fusion is exercised by unit tests; capture has no real direction estimator. Event-to-acoustic latency unmeasured. |
 | Fault reporting and freshness | VERIFIED_SYNTHETIC | `core/freshness.py`, `workers/watchdog.py`, `tests/test_health.py`, `tests/test_temporal_integrity.py`, Tier B darkness/recovery | Native capture stalls, device changes, drift measurement and long-term recovery need target-hardware validation. |
-| Offline runtime | VERIFIED_SYNTHETIC | `io/offline.py`, ONNX telemetry disabled, `tests/test_temporal_integrity.py::test_offline_mode_rejects_python_dns_and_connections` | Python socket and DNS hooks covered. OS-level native library egress unaudited. |
+| Offline runtime | VERIFIED_SYNTHETIC | `io/offline.py`, ONNX telemetry disabled, `tests/test_temporal_integrity.py::test_offline_mode_rejects_python_dns_and_connections` | Python socket and DNS hooks covered. OS-level native library egress unaudited. Loopback connect allowed only inside socketpair. Windows unverified. |
 | CPU budgets and short soak | IN_PROGRESS | `exercise.py`, `reports/bench.json`, `reports/soak.json` | Generated workloads only. No independently labeled recall, acoustic latency or extended runtime validation. |
 | Accessibility and training | IN_PROGRESS | Keyboard-accessible CLI, local output test, named offline earcon lessons | Repeat, cancel and status now have a keyboard path. Screen-reader testing remains open. |
 
@@ -68,3 +68,14 @@ core/hazards/vision.py have regression coverage in test_model_adapters.py
 and test_persistent_center_obstruction. examples/check_chair.py executes
 YOLOX Nano FP32 on ORT CPU. Human posture, field accuracy and acoustic
 delivery are unverified. See PERCEPTION.md.
+
+### PR 4 recovery checks
+
+VERIFIED_SYNTHETIC on Linux Python 3.12 with simulated signals and test output.
+See tests/test_pipeline.py for navigation dispatch and depth resumption
+(app.py and workers/assistant.py), tests/test_mic_rates.py for overflow
+isolation (io/audio_source.py and workers/audio.py), and
+tests/test_interactive_input.py for repeat and interrupted voice input.
+These deterministic tests use no neural models. See REVIEWS.md for the
+separate generated CLI exercise. Live GPS, capture loss, recovery under
+device load and acoustic delivery remain unverified.

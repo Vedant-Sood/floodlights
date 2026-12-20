@@ -32,6 +32,10 @@ class AudioHazards:
         self._indoors = indoors
         self._windows: deque[tuple[int, dict[HazardKind, float], float]] = deque(maxlen=8)
 
+    def reset(self) -> None:
+        """Discard temporal evidence across a gap in microphone capture."""
+        self._windows.clear()
+
     def evaluate(
         self, labels: Sequence[tuple[str, float]], pcm: NDArray[np.float32], t_ms: int
     ) -> list[Hazard]:

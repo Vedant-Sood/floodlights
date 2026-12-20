@@ -18,3 +18,6 @@
 - D-016. Let one bounded voice request run off the command worker. Only the command worker acts on recognized text. A typed command cancels the pending voice result.
 
 - D-017. Use the pinned Nano export input contract and keep diagnostic observation separate from alert delivery. See PERCEPTION.md.
+
+- D-018. Recover from overload throttling only after sustained fast inference, with growing waits after relapses, to avoid repeated terrain pause and resume notices.
+- D-019. Require a post-resumption depth capture before clearing the terrain pause. Discard audio overlap and temporal evidence across overflows. Recheck route announcements against the current location at dispatch.

@@ -287,3 +287,33 @@ def test_partial_first_hop_preserves_command_start(monkeypatch):
     assert not worker.handle("listen")
     worker.voice.join(timeout=2)
     assert not worker._voice_reply(*worker.spoken.drain()[0])
+
+
+@pytest.mark.parametrize("spoken,index", [("One.", "1"), (" 2. ", "2"), ("THREE!", "3")])
+def test_voice_destination_choice_with_punctuation(monkeypatch, spoken, index):
+    from floodlight.core.types import AudioWindow
+    from floodlight.workers import assistant
+
+    worker = Assistant(Settings(), Navigation(), None, True, False)
+    monkeypatch.setattr(assistant, "monotonic_ms", lambda: 1000)
+    monkeypatch.setattr(worker.cued, "wait", lambda _: True)
+
+    def capture(seconds):
+        for i in range(1, 10):
+            worker.audio.put(AudioWindow(1000 + 480 * i, np.zeros(15360, np.float32)))
+        return False
+
+    requests = []
+
+    async def request(action, argument=""):
+        requests.append((action, argument))
+        return "Route ready."
+
+    monkeypatch.setattr(worker.voice_cancel, "wait", capture)
+    monkeypatch.setattr(worker.nav, "request", request)
+    monkeypatch.setattr(assistant, "transcribe", lambda _: spoken)
+    assert not worker.handle("listen")
+    worker.voice.join(timeout=2)
+    assert not worker._voice_reply(*worker.spoken.drain()[0])
+    assert requests == [("choose", index)]
+    assert worker.replies.drain()[-1].text == "Route ready."

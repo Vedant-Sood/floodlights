@@ -182,3 +182,25 @@ def test_failed_reroute_keeps_route_without_new_directions(monkeypatch):
     assert "retained" in session.tick()[-1]
     assert session.guide is previous
     assert "paused" in session.next_turn()
+
+
+def test_osrm_arrival_side_is_not_a_turn(monkeypatch):
+    monkeypatch.setenv("FLOODLIGHT_OSRM_URL", "https://routes.example")
+    monkeypatch.setenv("FLOODLIGHT_NOMINATIM_URL", "https://search.example")
+    steps = [
+        {"maneuver": {"type": "depart", "modifier": "left"}, "points": [[0, 0], [0.001, 0]]},
+        {"maneuver": {"type": "turn", "modifier": "left"}, "points": [[0.001, 0], [0.001, 0.001]]},
+        {
+            "maneuver": {"type": "arrive", "modifier": "right"},
+            "points": [[0.001, 0.001], [0.001, 0.001]],
+        },
+    ]
+    steps = [{"maneuver": s["maneuver"], "geometry": {"coordinates": s["points"]}} for s in steps]
+    body = {"routes": [{"legs": [{"steps": steps}]}]}
+
+    async def run():
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, json=body))
+        async with httpx.AsyncClient(transport=transport) as client:
+            return await Maps(client, "osm").route_walk((0, 0), (0.001, 0.001))
+
+    assert [step.instruction for step in asyncio.run(run()).steps] == ["left", "arrive"]

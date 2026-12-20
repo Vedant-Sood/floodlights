@@ -7,6 +7,7 @@ from floodlight.app import DesktopPipeline, Inputs, Processors
 from floodlight.config import Settings
 from floodlight.core.types import AudioWindow, Frame, Hazard, HazardKind, Severity
 from floodlight.io.replay import monotonic_ms
+from floodlight.workers.watchdog import Watchdog
 
 
 class TestOutput:
@@ -73,7 +74,6 @@ def test_stale_output_with_healthy_workers_and_recovery():
     from collections import deque
 
     from floodlight.io.trace import Stages
-    from floodlight.workers.watchdog import Watchdog
 
     now = 2000
     pipeline = DesktopPipeline(
@@ -177,8 +177,6 @@ def test_late_model_results_cannot_confirm_next_observation():
 def test_replay_stall_does_not_blame_live_devices():
     from pathlib import Path
 
-    from floodlight.workers.watchdog import Watchdog
-
     pipeline = DesktopPipeline(
         Settings(),
         Inputs(Path("video.avi"), Path("audio.wav")),
@@ -192,8 +190,6 @@ def test_replay_stall_does_not_blame_live_devices():
 
 
 def test_recent_reads_do_not_hide_stale_model_or_muted_input():
-    from floodlight.workers.watchdog import Watchdog
-
     pipeline = DesktopPipeline(
         Settings(),
         Inputs(0, None),
@@ -229,3 +225,153 @@ def test_no_mic_skips_capture_and_classification():
     assert pipeline._mic.thread is None and pipeline._sound.thread is None
     assert "Microphone disabled" in output.events[0].text
     assert all("Floodlight ready" not in event.text for event in output.events)
+
+
+def _pipeline(output, assistant=None, depth=None):
+    return DesktopPipeline(
+        Settings(),
+        Inputs(0, None),
+        Processors(lambda: lambda _: ([], ()), depth, lambda: lambda _: []),
+        output,
+        monotonic_ms,
+        lambda stop, replay: iter(()),
+        lambda stop, replay: iter(()),
+        assistant=assistant,
+    )
+
+
+def test_depth_resumes_after_throttling_without_false_stall():
+    pipeline = _pipeline(TestOutput(), depth=lambda: lambda frame, boxes: [])
+    watchdog = Watchdog(0)
+    pipeline._freshness["depth"].accept(900, 1000)
+    pipeline._set_throttle(3, 1000)
+    watchdog.camera.observe(60000)
+    assert pipeline._issues(watchdog, 60000)["throttle"].message_id == "terrain_disabled"
+    pipeline._set_throttle(2, 60000)
+    issues = pipeline._issues(watchdog, 60100)
+    assert issues["throttle"].message_id == "terrain_disabled"
+    assert "Depth model" not in issues
+    watchdog.camera.observe(61200)
+    assert pipeline._issues(watchdog, 61200)["Depth model"].message_id == "stale"
+
+
+def test_location_loss_notice_survives_other_speech():
+    from pathlib import Path
+
+    from floodlight.core.types import Fix
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    class BusyOutput(TestOutput):
+        """Play another reply for the first 150 ms."""
+
+        def __init__(self):
+            super().__init__()
+            self.until = monotonic_ms() + 150
+
+        @property
+        def severity(self):
+            return Severity.INFO if monotonic_ms() < self.until else None
+
+    nav = Navigation(Path("examples/practice.json"), gps=Path("examples/practice.gpx"))
+    assistant = Assistant(Settings(), nav, None, False, False)
+    assistant.start = lambda: ""
+    assistant.close = lambda: None
+    nav.fix = Fix(0, 0, 5, None, monotonic_ms() - 6000)
+    assistant._automatic()
+    output = BusyOutput()
+    asyncio.run(_pipeline(output, assistant).run(0.4))
+    texts = [event.text for event in output.events]
+    assert texts.count("Location lost. Guidance paused.") == 1
+
+
+def test_navigation_rechecks_location_before_dispatch():
+    from pathlib import Path
+
+    from floodlight.core.types import Fix
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    for recovered in (True, False):
+        nav = Navigation(Path("examples/practice.json"), gps=Path("examples/practice.gpx"))
+        assistant = Assistant(Settings(), nav, None, False, False)
+        assistant.start = lambda: ""
+        assistant.close = lambda: None
+        nav.fix = Fix(0.00032, 0, 5, None, monotonic_ms() - 3000)
+        assistant._automatic()
+        assistant.replies.drain()
+        nav.fix = Fix(0.00056, 0, 5, None, monotonic_ms())
+        nav.failed = recovered
+        assistant._automatic()
+        if not recovered:
+            assert "right" in nav.next_turn()
+            assistant.voice_cancel.clear()
+            assistant.mic_available = True
+            assert not assistant._voice_reply("next turn", "")
+        pending = assistant.replies.drain()
+        assert len(pending) == (1 if recovered else 2)
+        for reply in pending:
+            assert assistant.navigation_reply_current(reply)
+            assistant.replies.put(reply)
+        # A fix arrives or fails while replies are still in the worker's buffer.
+        nav.failed = not recovered
+        output = TestOutput()
+        asyncio.run(_pipeline(output, assistant).run(0.15))
+        assert not any("right" in n.text or "Location lost" in n.text for n in output.events)
+        assert assistant.last is None
+
+
+def test_depth_recovery_requires_post_resume_capture():
+    from collections import deque
+
+    from floodlight.io.trace import Stages
+
+    pipeline = _pipeline(TestOutput(), depth=lambda: lambda frame, boxes: [])
+    watchdog = Watchdog(0)
+
+    def events(now):
+        watchdog.camera.observe(now)
+        watchdog.microphone.observe(now)
+        for stream in ("vision", "audio"):
+            pipeline._freshness[stream].accept(now, now)
+        return [
+            e.message_id for e in pipeline._health.evaluate(pipeline._issues(watchdog, now), now)
+        ]
+
+    pipeline._set_throttle(3, 1000)
+    assert events(59000) == ["terrain_disabled"]
+    pipeline._set_throttle(2, 60000)
+    assert not events(60100)
+    # Even an in-budget result from before resumption cannot confirm recovery.
+    pipeline._terrain_results.put((Stages(59999, 59999, 60001, 60150), []))
+    pipeline._submit_hazards(deque(), watchdog, 60200)
+    assert not events(60200)
+    assert events(61200) == ["stale"]
+    pipeline._terrain_results.put((Stages(61210, 61220, 61230, 61240), []))
+    pipeline._submit_hazards(deque(), watchdog, 61300)
+    assert events(61300) == ["resumed"]
+    assert not events(61400)
+
+
+def test_location_recovery_during_tick_cannot_relabel_loss_as_a_turn(monkeypatch):
+    from pathlib import Path
+
+    from floodlight.core.types import Fix
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    nav = Navigation(Path("examples/practice.json"), gps=Path("examples/practice.gpx"))
+    nav.fix = Fix(0, 0, 5, None, monotonic_ms() - 6000)
+    tick = nav.tick
+
+    def recover():
+        messages = tick()
+        nav.fix = Fix(0, 0, 5, None, monotonic_ms())
+        return messages
+
+    monkeypatch.setattr(nav, "tick", recover)
+    assistant = Assistant(Settings(), nav, None, False, False)
+    assistant._automatic()
+    pending = assistant.replies.drain()[0]
+    assert pending.text == "Location lost. Guidance paused."
+    assert not assistant.navigation_reply_current(pending)

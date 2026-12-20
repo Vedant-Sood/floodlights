@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable, Generator, Iterable, Iterator
+from itertools import groupby
 from pathlib import Path
 from threading import Event
 
@@ -72,6 +74,7 @@ def microphone(
     stop: Event,
     *,
     on_read: Callable[[int, int, int], None] | None = None,
+    on_overflow: Callable[[], None] | None = None,
 ) -> Generator[AudioWindow, None, None]:
     """Yield live mono windows timestamped with the monotonic clock."""
     import sounddevice as sd
@@ -88,14 +91,23 @@ def microphone(
             if info["max_input_channels"] >= 2:
                 yield rate, 2
 
-    def blocks(stream: sd.InputStream, rate: int) -> Iterator[NDArray[np.float32]]:
+    def blocks(stream: sd.InputStream, rate: int) -> Iterator[tuple[int, NDArray[np.float32]]]:
+        segment = 0
+        recent: deque[bool] = deque(maxlen=20)
         while not stop.is_set():
             samples, overflowed = stream.read(rate // 10)
+            recent.append(bool(overflowed))
             if overflowed:
-                raise OSError("Microphone input overflow.")
+                segment += 1
+                if on_overflow:
+                    on_overflow()
+            # Restart on sustained loss. A single overflow does not tell us
+            # how many samples were lost.
+            if sum(recent) >= 10:
+                raise OSError("Sustained microphone input overflow.")
             if on_read:
                 on_read(clock(), rate, samples.shape[1])
-            yield np.mean(samples, axis=1, dtype=np.float32)
+            yield segment, np.mean(samples, axis=1, dtype=np.float32)
 
     for rate, channels in formats():
         try:
@@ -112,7 +124,11 @@ def microphone(
                 raise
             continue
         with stream as active:
-            for _, sample in windows(_mono16(blocks(active, rate), rate)):
-                yield AudioWindow(clock(), sample)
+            # PortAudio lost samples before the flagged read. Keep the stream
+            # open, but restart both filter history and overlapping windows.
+            for segment, group in groupby(blocks(active, rate), key=lambda item: item[0]):
+                chunks = (samples for _, samples in group)
+                for _, sample in windows(_mono16(chunks, rate)):
+                    yield AudioWindow(clock(), sample, segment)
         return
     raise OSError("No supported microphone rate or channel count. Try another --mic input.")

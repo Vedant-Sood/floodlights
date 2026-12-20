@@ -63,6 +63,42 @@ def test_live_rate(monkeypatch, rate, channels):
     assert spectrum[498] > 2000 and spectrum[2000] < 15
 
 
+@pytest.mark.parametrize("bad,fails", [({3, 9, 15}, False), (set(range(4, 60)), True)])
+def test_overflow_is_fatal_only_when_sustained(monkeypatch, bad, fails):
+    class Stream:
+        reads = 0
+
+        def __init__(self, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self, size):
+            self.reads += 1
+            return np.zeros((size, 1), np.float32), self.reads in bad
+
+    monkeypatch.setitem(
+        sys.modules,
+        "sounddevice",
+        SimpleNamespace(InputStream=Stream, PortAudioError=PortAudioError),
+    )
+    counted = []
+    source = microphone(1, lambda: 0, Event(), on_overflow=lambda: counted.append(1))
+    if fails:
+        with pytest.raises(OSError, match="overflow"):
+            for _ in range(8):
+                next(source)
+        assert len(counted) == 10
+    else:
+        for _ in range(8):
+            next(source)
+        assert len(counted) == 3
+
+
 def test_busy_input(monkeypatch):
     def busy(**kwargs):
         raise PortAudioError("busy", -9985)
@@ -88,3 +124,45 @@ def test_capture_health_observes_short_reads(monkeypatch):
     next(source)
     source.close()
     assert readings == [(1000, 16000, 1)] * 10
+
+
+@pytest.mark.parametrize("rate", [16000, 48000])
+def test_overflow_starts_clean_window_on_same_stream(monkeypatch, rate):
+    from contextlib import nullcontext
+
+    from floodlight.core.hazards.audio import AudioHazards
+    from floodlight.workers.audio import AudioWorker
+
+    opened = []
+    reads = 0
+
+    def read(size):
+        nonlocal reads
+        reads += 1
+        return np.full((size, 1), float(reads <= 10), np.float32), reads == 11
+
+    def stream(**kwargs):
+        if kwargs["samplerate"] != rate:
+            raise PortAudioError("Invalid sample rate", -9997)
+        opened.append(rate)
+        return nullcontext(SimpleNamespace(read=read))
+
+    monkeypatch.setitem(
+        sys.modules,
+        "sounddevice",
+        SimpleNamespace(
+            InputStream=stream,
+            PortAudioError=PortAudioError,
+            query_devices=lambda *_: dict(default_samplerate=rate, max_input_channels=1),
+        ),
+    )
+    source = microphone(1, lambda: reads * 100, Event())
+    worker = AudioWorker(lambda *_: [("Siren", 0.9)], AudioHazards(0.35))
+    before, after = next(source), next(source)
+    assert before.pcm16k.any()
+    assert not after.pcm16k.any()
+    assert not worker.process(before)
+    assert not worker.process(after)
+    assert worker.process(next(source))
+    assert opened == [rate]
+    source.close()

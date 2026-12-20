@@ -48,3 +48,34 @@ def test_alternating_poor_quality_does_not_reset_outage():
     camera.observe(500, "camera_blur")
     camera.observe(1000, "camera_dark")
     assert camera.issue(1000, "camera_lost", stall_ms=500, quality_ms=1000) == "camera_dark"
+
+
+def test_throttle_recovers_only_with_sustained_fast_inference():
+    watchdog = Watchdog(0)
+    for t_ms in range(0, 17000, 100):
+        watchdog.report_latency(t_ms, 140)
+        watchdog.overload(t_ms, 100)
+    assert watchdog.throttle == 3
+    for t_ms in range(17000, 100000, 100):
+        assert not watchdog.overload(t_ms, 100)
+    assert watchdog.throttle == 3, "missing samples are not evidence of recovery"
+    levels = []
+    for t_ms in range(100000, 200000, 100):
+        watchdog.report_latency(t_ms, 50)
+        assert not watchdog.overload(t_ms, 100)
+        levels.append(watchdog.throttle)
+    assert levels[29000 // 100] == 3 and levels[-1] == 0
+    assert sorted(set(levels)) == [0, 1, 2, 3]
+
+
+def test_marginal_cpu_does_not_toggle_terrain_alerts():
+    watchdog = Watchdog(0)
+    entered = 0
+    previous = 0
+    # Inference is fast only while depth is paused.
+    for t_ms in range(0, 3_600_000, 100):
+        watchdog.report_latency(t_ms, 50 if watchdog.throttle == 3 else 140)
+        watchdog.overload(t_ms, 100)
+        entered += watchdog.throttle == 3 and previous != 3
+        previous = watchdog.throttle
+    assert 2 <= entered <= 13
