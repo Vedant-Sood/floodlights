@@ -78,7 +78,7 @@ def _downmix(samples: NDArray[np.float32]) -> NDArray[np.float32]:
         powers = np.mean(np.square(samples), axis=0)
         if np.mean(np.square(mono)) < 0.0625 * max(powers):
             return np.asarray(samples[:, int(np.argmax(powers))], dtype=np.float32)
-    return mono
+    return np.asarray(mono, dtype=np.float32)
 
 
 def microphone(

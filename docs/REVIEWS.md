@@ -211,3 +211,17 @@ WAV and practice GPX ran through the desktop CLI with the pinned detector,
 depth and sound models. Typed commands worked. The replay reported a depth
 stall and unavailable audio output. Standalone GPX reached the destination
 cue. No physical microphone, location receiver or acoustic timing was tested.
+
+## Linux microphone follow-up
+
+The user's device still reports a capture failure. The exact failure on the
+latest build is unknown. PortAudio now tries the advertised rate before
+alternatives on the same device. Stereo cancellation is checked before mono
+conversion. The explicit pw-record path reads raw PCM, checks for stalled
+or ended pipes and reaps the child on close. It does not switch recording
+devices automatically. The voice check accepts only the status intent,
+executes no command and prints no transcript.
+
+Review tests use simulated devices, short pipe reads, EOF, generated stereo
+and a stub recognizer. Verify the live PipeWire session, source permissions,
+overruns and acoustic output on the laptop. No claim of hardware recovery.

@@ -99,8 +99,13 @@ class _Job(Generic[T]):
                     return
                 except Exception as error:
                     self.mark(fault=True)
+                    reason = type(error).__name__
+                    if self.name == "Microphone":
+                        if len(error.args) > 1 and isinstance(error.args[1], int):
+                            reason += f", code {error.args[1]}"
+                        reason += ". Run floodlight mic-test with the same input"
                     logging.getLogger("floodlight.workers").warning(
-                        "%s failed (%s).", self.name, type(error).__name__
+                        "%s failed (%s).", self.name, reason
                     )
                     if not self._restart.allow(self.clock()) or self.stop.wait(0.25):
                         return

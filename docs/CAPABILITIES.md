@@ -79,3 +79,11 @@ tests/test_interactive_input.py for repeat and interrupted voice input.
 These deterministic tests use no neural models. See REVIEWS.md for the
 separate generated CLI exercise. Live GPS, capture loss, recovery under
 device load and acoustic delivery remain unverified.
+
+### Linux capture follow-up
+
+IMPLEMENTED_UNVERIFIED on target hardware. See io/linux_mic.py,
+io/audio_source.py, cli.py, tests/test_linux_mic.py and tests/test_mic_rates.py.
+The optional mic-test --voice path uses the verified local Whisper tiny.en
+ONNX models. Simulated streams and recognition tests cannot verify a live
+source, actual command recognition or physical alert timing.
