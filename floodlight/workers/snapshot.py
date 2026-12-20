@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from contextlib import suppress
 from threading import Event, Thread
 
 import cv2
@@ -41,10 +42,8 @@ class Snapshot:
         self._cancel.set()
         child = self._child
         if child is not None and child.poll() is None:
-            try:
+            with suppress(ProcessLookupError):
                 child.kill()
-            except ProcessLookupError:
-                pass
         self.results.drain()
 
     def update(self, suspended: bool, now: int) -> Announcement | None:

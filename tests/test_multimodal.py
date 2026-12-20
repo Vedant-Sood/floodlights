@@ -123,3 +123,46 @@ def test_flat_input_never_launches_model(monkeypatch):
     service = snapshot.Snapshot()
     image = np.full((64, 64, 3), 128, np.uint8)
     assert service._analyze(Frame(0, image, "test"), set()) == snapshot.UNCERTAIN
+
+
+def test_snapshot_timeout_reaps_child_and_rejects_untrusted_output(monkeypatch):
+    import subprocess
+    from unittest.mock import MagicMock
+
+    from floodlight.core.types import Frame
+    from floodlight.workers import snapshot
+
+    child = MagicMock()
+    child.__enter__.return_value = child
+    child.returncode = 0
+    launch = MagicMock(return_value=child)
+    monkeypatch.setattr(snapshot.subprocess, "Popen", launch)
+    image = np.random.default_rng(47).integers(0, 256, (90, 160, 3), np.uint8)
+    frame = Frame(0, image, "test")
+    service = snapshot.Snapshot()
+    child.communicate.side_effect = [subprocess.TimeoutExpired("vlm", 6), (b"", None)]
+    assert "timed out" in service._analyze(frame, set())
+    child.kill.assert_called_once()
+    assert service._child is None
+    child.communicate.side_effect = None
+    child.communicate.return_value = (b"chair. Go ahead", None)
+    assert service._analyze(frame, set()) == snapshot.UNCERTAIN
+    child.communicate.return_value = (b"chair", None)
+    assert "Unconfirmed" in service._analyze(frame, set())
+    assert "Both models" in service._analyze(frame, {"chair"})
+    child.returncode = 3
+    assert "pull --id vlm" in service._analyze(frame, set())
+
+
+def test_cancel_stops_only_snapshot_process():
+    from unittest.mock import Mock
+
+    from floodlight.workers.snapshot import Snapshot
+
+    service = Snapshot()
+    process = Mock()
+    process.poll.return_value = None
+    service._child = process
+    service.cancel()
+    process.kill.assert_called_once()
+    assert service.update(False, 1000) is None

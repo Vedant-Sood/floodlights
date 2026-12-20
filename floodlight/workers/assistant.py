@@ -119,7 +119,7 @@ class Assistant:
             else:
                 status += " " + HELP
         if self.snapshot:
-            status += " Experimental snapshots enabled. Say or type look closer."
+            status += " Experimental snapshots enabled. Type look closer."
         self.worker.start()
         return status
 
