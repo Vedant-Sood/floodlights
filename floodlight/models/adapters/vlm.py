@@ -160,7 +160,7 @@ def _generate(square: NDArray[np.uint8], files: dict[str, Path]) -> str:
     keys = [f"{i}.{role}" for i in range(LAYERS) for role in ("key", "value")]
     names = ["logits", *(f"present.{key}" for key in keys)]
     cache = {f"past_key_values.{k}": np.empty((1, 3, 0, 64), dtype=np.float32) for k in keys}
-    answer = []
+    answer: list[str] = []
     offset = 0
     for _ in range(7):
         hidden = embed.run(["inputs_embeds"], {"input_ids": np.array([ids], dtype=np.int64)})[0]
