@@ -76,7 +76,8 @@ def main() -> None:
     parser.add_argument("--sapi", action="store_true", help="Use Windows SAPI instead of Flite")
     args = parser.parse_args()
     protect_offline_process()
-    for voice in (("sapi",) if args.sapi else ("slt", "awb")):
+    voices = ("sapi",) if args.sapi else ("slt", "awb")
+    for voice in voices:
         correct = 0
         for text, expected in PROMPTS.items():
             wave = sapi(text) if args.sapi else flite(voice, text)
