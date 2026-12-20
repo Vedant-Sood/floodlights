@@ -9,7 +9,7 @@ nox.options.default_venv_backend = "none"
 @nox.session
 def lint(session):
     session.run("ruff", "check", ".")
-    session.run("ruff", "format", "--check", ".")
+    session.run("ruff", "format", "--diff", ".")
 
 
 @nox.session

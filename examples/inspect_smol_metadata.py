@@ -33,10 +33,36 @@ with httpx.Client(timeout=45, follow_redirects=True, trust_env=False) as client:
     data = json.loads(payload)
     vocab = data["model"]["vocab"]
     vocab.update({t["content"]: t["id"] for t in data["added_tokens"]})
-    for part in (
-        "<|im_start|> User : <fake_token_around_image> <global-img> <image> "
-        "What Ġis Ġthe Ġmain Ġobject Ġin Ġthis Ġimage ? ĠAnswer Ġwith Ġone Ġword . "
-        "<end_of_utterance> Ċ Assistant Name Ġa Ġsingle Ġnoun Ġonly Ġphoto"
-    ).split():
+    for part in [
+        "<|im_start|>",
+        "User",
+        ":",
+        "<fake_token_around_image>",
+        "<global-img>",
+        "<image>",
+        "What",
+        "Ġis",
+        "Ġthe",
+        "Ġmain",
+        "Ġobject",
+        "Ġin",
+        "Ġthis",
+        "Ġimage",
+        "?",
+        "ĠAnswer",
+        "Ġwith",
+        "Ġone",
+        "Ġword",
+        ".",
+        "<end_of_utterance>",
+        "Ċ",
+        "Assistant",
+        "Name",
+        "Ġa",
+        "Ġsingle",
+        "Ġnoun",
+        "Ġonly",
+        "Ġphoto",
+    ]:
         print("token", part, vocab.get(part))
     print("merges", data["model"]["merges"][:3])
