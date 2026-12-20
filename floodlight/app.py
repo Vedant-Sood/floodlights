@@ -519,7 +519,12 @@ class DesktopPipeline:
                 )
             ):
                 issues[job.name] = worker_issue(job.name, "stale")
-        if self._throttle >= 3 and self._processors.depth is not None:
+        waiting_for_depth = (
+            self._depth_resumed_ms > 0
+            and self._freshness["depth"].last_capture_ms is None
+            and self._depth.name not in issues
+        )
+        if self._processors.depth is not None and (self._throttle >= 3 or waiting_for_depth):
             issues["throttle"] = HealthEvent("throttle", "terrain_disabled")
         return issues
 
@@ -547,6 +552,11 @@ class DesktopPipeline:
             ("depth", self._terrain_results),
         ):
             for stamps, hazards in jobs.drain():
+                if modality == "depth" and (
+                    self._throttle >= 3 or stamps.capture_ms < self._depth_resumed_ms
+                ):
+                    self.timings.count("depth_paused_or_before_resume")
+                    continue
                 if modality == "vision":
                     watchdog.report_latency(t_ms, stamps.completed_ms - stamps.started_ms)
                 if any(h.t_ms != stamps.capture_ms for h in hazards):
@@ -707,10 +717,6 @@ class DesktopPipeline:
                         self._arbiter.cancel_prefix("observation:")
                         if self._output.severity == Severity.INFO:
                             self._output.stop()
-                    if not assistant.nav.guide or assistant.nav.current() is None:
-                        self._arbiter.cancel_prefix("nav:")
-                    if not assistant.nav.guide or assistant.nav.current() is not None:
-                        self._arbiter.cancel_prefix("navstate:")
                     if not assistant.available:
                         self._arbiter.cancel_prefix("person:")
                     for reply in assistant.replies.drain():
@@ -718,12 +724,14 @@ class DesktopPipeline:
                             continue
                         if reply.dedupe_key.startswith("person:") and not assistant.available:
                             continue
-                        if (
-                            reply.dedupe_key.startswith(("nav:", "navstate:"))
-                            and not assistant.nav.guide
-                        ):
-                            continue
                         self._arbiter.submit(reply, now)
+                    # Include replies just drained from the worker, even when
+                    # other speech will keep them queued for several ticks.
+                    located = assistant.nav.current() is not None
+                    if not assistant.nav.guide or not located:
+                        self._arbiter.cancel_prefix("nav:")
+                    if not assistant.nav.guide or located:
+                        self._arbiter.cancel_prefix("navstate:")
                 selected = self._arbiter.pop(now, self._output.severity)
                 if selected is not None:
                     if assistant:
@@ -731,6 +739,8 @@ class DesktopPipeline:
                             selected.earcon == "listening"
                             and selected.dedupe_key != assistant.voice_key
                         ):
+                            continue
+                        if not assistant.navigation_reply_current(selected):
                             continue
                         assistant.last = selected
                     self._output.start(selected, now)

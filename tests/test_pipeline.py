@@ -249,7 +249,8 @@ def test_depth_resumes_after_throttling_without_false_stall():
     assert pipeline._issues(watchdog, 60000)["throttle"].message_id == "terrain_disabled"
     pipeline._set_throttle(2, 60000)
     issues = pipeline._issues(watchdog, 60100)
-    assert "throttle" not in issues and "Depth model" not in issues
+    assert issues["throttle"].message_id == "terrain_disabled"
+    assert "Depth model" not in issues
     watchdog.camera.observe(61200)
     assert pipeline._issues(watchdog, 61200)["Depth model"].message_id == "stale"
 
@@ -282,3 +283,95 @@ def test_location_loss_notice_survives_other_speech():
     asyncio.run(_pipeline(output, assistant).run(0.4))
     texts = [event.text for event in output.events]
     assert texts.count("Location lost. Guidance paused.") == 1
+
+
+def test_navigation_rechecks_location_before_dispatch():
+    from pathlib import Path
+
+    from floodlight.core.types import Fix
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    for recovered in (True, False):
+        nav = Navigation(Path("examples/practice.json"), gps=Path("examples/practice.gpx"))
+        assistant = Assistant(Settings(), nav, None, False, False)
+        assistant.start = lambda: ""
+        assistant.close = lambda: None
+        nav.fix = Fix(0.00032, 0, 5, None, monotonic_ms() - 3000)
+        assistant._automatic()
+        assistant.replies.drain()
+        nav.fix = Fix(0.00056, 0, 5, None, monotonic_ms())
+        nav.failed = recovered
+        assistant._automatic()
+        if not recovered:
+            assert "right" in nav.next_turn()
+            assistant.voice_cancel.clear()
+            assistant.mic_available = True
+            assert not assistant._voice_reply("next turn", "")
+        pending = assistant.replies.drain()
+        assert len(pending) == (1 if recovered else 2)
+        for reply in pending:
+            assert assistant.navigation_reply_current(reply)
+            assistant.replies.put(reply)
+        # A fix arrives or fails while replies are still in the worker's buffer.
+        nav.failed = not recovered
+        output = TestOutput()
+        asyncio.run(_pipeline(output, assistant).run(0.15))
+        assert not any("right" in n.text or "Location lost" in n.text for n in output.events)
+        assert assistant.last is None
+
+
+def test_depth_recovery_requires_post_resume_capture():
+    from collections import deque
+
+    from floodlight.io.trace import Stages
+
+    pipeline = _pipeline(TestOutput(), depth=lambda: lambda frame, boxes: [])
+    watchdog = Watchdog(0)
+
+    def events(now):
+        watchdog.camera.observe(now)
+        watchdog.microphone.observe(now)
+        for stream in ("vision", "audio"):
+            pipeline._freshness[stream].accept(now, now)
+        return [
+            e.message_id for e in pipeline._health.evaluate(pipeline._issues(watchdog, now), now)
+        ]
+
+    pipeline._set_throttle(3, 1000)
+    assert events(59000) == ["terrain_disabled"]
+    pipeline._set_throttle(2, 60000)
+    assert not events(60100)
+    # Even an in-budget result from before resumption cannot confirm recovery.
+    pipeline._terrain_results.put((Stages(59999, 59999, 60001, 60150), []))
+    pipeline._submit_hazards(deque(), watchdog, 60200)
+    assert not events(60200)
+    assert events(61200) == ["stale"]
+    pipeline._terrain_results.put((Stages(61210, 61220, 61230, 61240), []))
+    pipeline._submit_hazards(deque(), watchdog, 61300)
+    assert events(61300) == ["resumed"]
+    assert not events(61400)
+
+
+def test_location_recovery_during_tick_cannot_relabel_loss_as_a_turn(monkeypatch):
+    from pathlib import Path
+
+    from floodlight.core.types import Fix
+    from floodlight.navigation import Navigation
+    from floodlight.workers.assistant import Assistant
+
+    nav = Navigation(Path("examples/practice.json"), gps=Path("examples/practice.gpx"))
+    nav.fix = Fix(0, 0, 5, None, monotonic_ms() - 6000)
+    tick = nav.tick
+
+    def recover():
+        messages = tick()
+        nav.fix = Fix(0, 0, 5, None, monotonic_ms())
+        return messages
+
+    monkeypatch.setattr(nav, "tick", recover)
+    assistant = Assistant(Settings(), nav, None, False, False)
+    assistant._automatic()
+    pending = assistant.replies.drain()[0]
+    assert pending.text == "Location lost. Guidance paused."
+    assert not assistant.navigation_reply_current(pending)

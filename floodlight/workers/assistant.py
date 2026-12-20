@@ -9,7 +9,7 @@ from threading import Event, Thread
 import numpy as np
 
 from floodlight.config import Settings
-from floodlight.core.intents import Confirmation, choice, parse
+from floodlight.core.intents import Command, Confirmation, choice, parse
 from floodlight.core.people import Vector, match
 from floodlight.core.scene import describe
 from floodlight.core.types import Announcement, AudioWindow, Detection, Frame, Severity
@@ -156,7 +156,7 @@ class Assistant:
         self.seq += 1
         text = "".join(c for c in text if c.isprintable())[:600]
         displayed = False
-        if self.display and key in {"command", "observation"}:
+        if self.display and key in {"command", "observation", "observation:turn"}:
             if expires is not None and expires <= monotonic_ms():
                 return
             self.display(text)
@@ -232,7 +232,10 @@ class Assistant:
         if (
             len(windows) < 6
             or windows[0].t_ms > started + 600
-            or any(not 350 <= b.t_ms - a.t_ms <= 600 for a, b in pairwise(windows))
+            or any(
+                a.segment != b.segment or not 350 <= b.t_ms - a.t_ms <= 600
+                for a, b in pairwise(windows)
+            )
         ):
             return "", "Microphone interrupted. Type a command."
         # The cue can fall partway through the first 480 ms hop. Preserve
@@ -255,9 +258,10 @@ class Assistant:
             return "Use the keyboard to confirm or quit."
         if cmd.action == "unknown" and choice(text) is None:
             return "Sorry, say help for commands."
-        result = self.handle(text)
+        result, turn = self._answer(text, cmd)
         if result:
-            self.say(result, "ack", key="observation", expires=monotonic_ms() + 3000)
+            key = "observation:turn" if turn else "observation"
+            self.say(result, "ack", key=key, expires=monotonic_ms() + 3000)
         return ""
 
     def _confirm(self, now: int) -> str:
@@ -285,8 +289,37 @@ class Assistant:
         self.store.enroll(command.argument, samples, consent=True)
         return "Enrollment complete."
 
+    def navigation_reply_current(self, notice: Announcement) -> bool:
+        """Recheck location immediately before dispatch, including requested turns."""
+        key = notice.dedupe_key
+        if key.startswith("observation:turn:"):
+            return notice.text == self.nav.next_turn()
+        if key.startswith("nav:"):
+            return self.nav.guide is not None and self.nav.current() is not None
+        if key.startswith("navstate:"):
+            return self.nav.guide is not None and self.nav.current() is None
+        return True
+
     def handle(self, text: str) -> str:
-        cmd = parse(text)
+        return self._answer(text, parse(text))[0]
+
+    def _answer(self, text: str, cmd: Command) -> tuple[str, bool]:
+        """Choose the reply and its navigation guard from the same last-message snapshot."""
+        action = cmd.action
+        if action not in {"next", "repeat"}:
+            return self._handle_command(text, cmd), False
+        self.confirm.pending = None
+        last = self.last
+        if action == "next" or (
+            last is not None
+            and last.dedupe_key.startswith(("nav:", "navstate:", "observation:turn:"))
+        ):
+            return self.nav.next_turn(), True
+        if last and (last.expires_ms > monotonic_ms() or last.dedupe_key.startswith("command:")):
+            return last.text, False
+        return "No current message to repeat.", False
+
+    def _handle_command(self, text: str, cmd: Command) -> str:
         action = cmd.action
         now = monotonic_ms()
         if action == "confirm":
@@ -308,14 +341,6 @@ class Assistant:
             location = "available" if self.nav.current() else "unavailable"
             mode = "offline" if self.nav.provider == "saved" else "online enabled"
             return f"{self.health} Location {location}. Maps {mode}. Battery unknown."
-        if action == "repeat" and self.last and self.last.dedupe_key.startswith("nav:"):
-            return self.nav.next_turn()
-        if action == "repeat":
-            if self.last and (
-                self.last.expires_ms > now or self.last.dedupe_key.startswith("command:")
-            ):
-                return self.last.text
-            return "No current message to repeat."
         if action in {"low", "high", "normal"}:
             self.limit = {"low": 1, "normal": 3, "high": 5}[action]
             return f"Scene detail {action}."
@@ -356,8 +381,6 @@ class Assistant:
             self.nav.stop()
             self.last = None
             return "Navigation stopped."
-        if action == "next":
-            return self.nav.next_turn()
         index = choice(text)
         if index is not None:
             return asyncio.run(self.nav.request("choose", index))
@@ -406,7 +429,10 @@ class Assistant:
             if now >= self.muted_until or "paused" in text or "crossing" in text:
                 # Turn cues are discarded without a location. The notice explaining
                 # that loss must survive until other speech finishes.
-                lost = "paused" in text and self.nav.current() is None
+                # Classify from the tick that produced the message. The GPS
+                # reader may already have replaced its fix in the meantime.
+                guide = self.nav.guide
+                lost = "paused" in text and (self.nav.paused or (guide is not None and guide.weak))
                 self.say(
                     text,
                     "nav_turn",
@@ -445,16 +471,19 @@ class Assistant:
                 if self.stop.is_set():
                     return
                 try:
-                    action = parse(text).action
+                    cmd = parse(text)
+                    action = cmd.action
                     if self.interrupt.is_set() and action != "cancel":
                         continue
                     if action != "listen":
                         self._cancel_voice()
                     before = monotonic_ms()
-                    result = self.handle(text)
+                    result, turn = self._answer(text, cmd)
                     if self.interrupt.is_set():
                         continue
-                    if action in {"describe", "ahead", "who", "next"}:
+                    if turn:
+                        self.say(result, key="observation:turn", expires=before + 1500)
+                    elif action in {"describe", "ahead", "who"}:
                         self.say(result, key="observation", expires=before + 1500)
                     else:
                         self.say(result)

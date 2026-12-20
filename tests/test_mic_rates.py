@@ -124,3 +124,45 @@ def test_capture_health_observes_short_reads(monkeypatch):
     next(source)
     source.close()
     assert readings == [(1000, 16000, 1)] * 10
+
+
+@pytest.mark.parametrize("rate", [16000, 48000])
+def test_overflow_starts_clean_window_on_same_stream(monkeypatch, rate):
+    from contextlib import nullcontext
+
+    from floodlight.core.hazards.audio import AudioHazards
+    from floodlight.workers.audio import AudioWorker
+
+    opened = []
+    reads = 0
+
+    def read(size):
+        nonlocal reads
+        reads += 1
+        return np.full((size, 1), float(reads <= 10), np.float32), reads == 11
+
+    def stream(**kwargs):
+        if kwargs["samplerate"] != rate:
+            raise PortAudioError("Invalid sample rate", -9997)
+        opened.append(rate)
+        return nullcontext(SimpleNamespace(read=read))
+
+    monkeypatch.setitem(
+        sys.modules,
+        "sounddevice",
+        SimpleNamespace(
+            InputStream=stream,
+            PortAudioError=PortAudioError,
+            query_devices=lambda *_: dict(default_samplerate=rate, max_input_channels=1),
+        ),
+    )
+    source = microphone(1, lambda: reads * 100, Event())
+    worker = AudioWorker(lambda *_: [("Siren", 0.9)], AudioHazards(0.35))
+    before, after = next(source), next(source)
+    assert before.pcm16k.any()
+    assert not after.pcm16k.any()
+    assert not worker.process(before)
+    assert not worker.process(after)
+    assert worker.process(next(source))
+    assert opened == [rate]
+    source.close()

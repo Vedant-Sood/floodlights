@@ -165,3 +165,45 @@ def test_keyboard_with_faulted_mic_and_busy_speaker(monkeypatch):
     assert any("Type a command" in text for text in replies)
     assert any("Maps offline" in text for text in replies)
     assert not worker.worker.is_alive()
+
+
+def test_voice_rejects_discontinuous_audio_before_transcription(monkeypatch):
+    assistant = Assistant(Settings(), Navigation(), None, True, False)
+    assistant.cued.set()
+    assistant.voice_cancel.clear()
+    monkeypatch.setattr("floodlight.workers.assistant.monotonic_ms", lambda: 1000)
+
+    def collect(seconds):
+        for i in range(1, 10):
+            assistant.audio.put(AudioWindow(1000 + 480 * i, np.ones(15360, np.float32), i // 5))
+        return False
+
+    monkeypatch.setattr(assistant.voice_cancel, "wait", collect)
+    monkeypatch.setattr(
+        "floodlight.workers.assistant.transcribe",
+        lambda _: pytest.fail("Discontinuous command reached transcription"),
+    )
+    assert assistant._capture_voice() == ("", "Microphone interrupted. Type a command.")
+
+
+def test_repeat_updates_navigation_instead_of_replaying_old_direction():
+    from pathlib import Path
+
+    from floodlight.core.types import Fix
+    from floodlight.io.replay import monotonic_ms
+
+    nav = Navigation(Path("examples/practice.json"), gps=Path("examples/practice.gpx"))
+    assistant = Assistant(Settings(), nav, None, True, False)
+    nav.fix = Fix(0, 0, 5, None, monotonic_ms())
+    assistant._automatic()
+    assistant.last = assistant.replies.drain()[0]
+    assert assistant.navigation_reply_current(assistant.last)
+    nav.failed = True
+    assert not assistant.navigation_reply_current(assistant.last)
+    assert assistant.handle("repeat") == "Location unavailable. Guidance paused."
+    assistant.voice_cancel.clear()
+    assert not assistant._voice_reply("repeat", "")
+    pending = assistant.replies.drain()[0]
+    assert assistant.navigation_reply_current(pending)
+    nav.failed = False
+    assert not assistant.navigation_reply_current(pending)

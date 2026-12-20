@@ -187,3 +187,27 @@ tenth, a missing lockfile and tests in CI, came from the partial review branch.
 Locked Nox passed 109 tests on Linux Python 3.11 and 3.12 after rebasing.
 Before rebasing, a 10 s generated bench on a 16-thread CPU gave p95 inference times of 15 ms vision, 98 ms depth
 and 4 ms audio. This is not a comparison with earlier hardware.
+
+## PR 4 recovery and continuity follow-up
+
+Reviewed 04e1d49 with main at 13f5596. Four new cases reproduced the
+navigation queue race, premature depth recovery and mixed microphone windows
+at 16 and 48 kHz before the fixes. Seven new cases now cover these failures,
+voice capture, repeat and a GPS fix arriving inside a navigation tick.
+
+- Recheck automatic cues and location notices after draining worker replies
+  and at dispatch. Revalidate typed and spoken turn requests and repeats.
+  This cannot retract words already played.
+- Keep the terrain pause active until a fresh capture from the new interval
+  is accepted or a specific failure replaces it. Reject depth results from
+  before resumption even when their nominal age is within budget.
+- Keep the microphone open on isolated overflow. Restart the resampler,
+  window overlap and sound confirmation history at the gap. Reject voice
+  requests spanning segments. A new window requires 960 ms of continuous
+  samples. Frequent gaps can prevent classification and cause stale reports.
+
+Linux Python 3.12 passed locked Nox including 116 tests. Generated video,
+WAV and practice GPX ran through the desktop CLI with the pinned detector,
+depth and sound models. Typed commands worked. The replay reported a depth
+stall and unavailable audio output. Standalone GPX reached the destination
+cue. No physical microphone, location receiver or acoustic timing was tested.

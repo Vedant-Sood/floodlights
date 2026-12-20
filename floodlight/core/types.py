@@ -49,6 +49,7 @@ class Frame:
 class AudioWindow:
     t_ms: int
     pcm16k: NDArray[np.float32]
+    segment: int = 0  # Changes when capture loses samples.
 
 
 @dataclass(frozen=True, slots=True)
