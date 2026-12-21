@@ -32,11 +32,20 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - name: Start Android emulator
         run: |
+          set -o pipefail
           sudo chmod a+rw /dev/kvm
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd \
-            -n floodlight-ci -k 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/floodlight-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force \
+            --name floodlight-ci --device pixel_2 \
+            --package 'system-images;android-35;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/floodlight-ci.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx floodlight-ci
           "$ANDROID_HOME/emulator/emulator" -avd floodlight-ci -no-window -no-audio \
             -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          sleep 5
+          kill -0 "$emulator_pid"
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device
           timeout 300 bash -c 'until [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
           "$ANDROID_HOME/platform-tools/adb" shell input keyevent 82
