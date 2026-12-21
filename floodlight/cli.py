@@ -491,28 +491,48 @@ def training(
 def _exercise(
     config: Path | None, max_seconds: float, report: Path | None = None, *, repeats: bool = False
 ) -> None:
-    from floodlight.exercise import exercise
+    from floodlight.exercise_supervisor import run_supervised
 
     protect_offline_process()
     settings = _settings(config)
     if not _report_models(None):
         typer.echo("Install the missing models with floodlight models pull.", err=True)
+        if report is not None:
+            typer.echo(
+                "No current report saved; any existing file is from an earlier run.", err=True
+            )
         raise typer.Exit(1)
     typer.echo(message("demo_inactive"))
     configure_logging()
-    outcome = exercise(settings, max_seconds, emit=typer.echo, repeats=repeats, report=report)
+    try:
+        outcome = run_supervised(settings, max_seconds, repeats=repeats, report=report)
+    except Exception as error:
+        typer.echo(f"Generated replay incomplete ({type(error).__name__}).", err=True)
+        if report is not None:
+            typer.echo(
+                "No current report saved; any existing file is from an earlier run.", err=True
+            )
+        raise typer.Exit(1) from error
     typer.echo(f"Generated replay finished in {outcome['duration_ms']} ms.")
-    runs = outcome.get("runs", [])
-    if isinstance(runs, list) and runs:
-        last = runs[-1]
-        latency = last["milliseconds"].get("vision_inference_ms", {}).get("p95")
+    aggregate = outcome["aggregate"]
+    assert isinstance(aggregate, dict)
+    typer.echo(
+        f"Cycles {aggregate['cycle_count']}; unhealthy cycles {aggregate['unhealthy_cycles']}. "
+        f"Accepted vision results {aggregate['accepted_vision_results']} over "
+        f"{aggregate['estimated_replay_ms']} ms estimated replay: "
+        f"{aggregate['accepted_vision_results_per_second']} results/s. "
+        "Acoustic delivery unverified."
+    )
+    typer.echo("Replay time is estimated and may include startup and shutdown.")
+    if "supervisor" in outcome:
         typer.echo(
-            f"Accepted vision results per second {last['accepted_vision_fps']}. "
-            f"Vision inference p95 in ms {latency if latency is not None else 'unavailable'}. "
-            "Acoustic delivery unverified."
+            f"Exercise worker failed: {outcome['supervisor']}; report is incomplete.", err=True
         )
     if report is not None:
-        typer.echo(f"Saved measurements to {report}.")
+        typer.echo(f"Saved {outcome['status']} measurements to {report}.")
+    if outcome["status"] != "completed":
+        typer.echo("Replay diagnostics are degraded or incomplete; inspect cycle issues.", err=True)
+        raise typer.Exit(1)
 
 
 @app.command()

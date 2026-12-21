@@ -115,10 +115,18 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 - [x] M12. Characterize dynamic 8-bit candidates and document target gaps without replacing the live weights.
 - [x] M12. Review the production boundary, rerun checks and integrate after branch CI.
 - [x] M13. Check wheel data, isolated command installation and the frozen subprocess entry points.
-- [ ] M13. Build and smoke-test a Windows one-file artifact in CI with no models or user data bundled.
-- [ ] M13. Update accessible usage, safety, architecture, provenance and mobile guidance.
-- [ ] M13. Verify end-to-end launch, regression, coverage and outstanding human gates.
+- [x] M13. Build and smoke-test a Windows one-file artifact in CI with no models or user data bundled.
+- [x] M13. Update usage, safety, architecture, provenance and mobile guidance; accessibility testing remains open.
+- [x] M13. Exercise generated end-to-end launch and regression checks; track outstanding human gates separately.
 
 - M12 code 877630b passed Linux local checks (161 tests), 95% core and 77% overall line coverage. Windows and Ubuntu CI each ran the generated integration on Python 3.12. Reported throughput and remaining gaps are in PERFORMANCE.md. Next verify the evidence commit and start M13.
 
-- M12 at 5466aca passed [branch](https://github.com/Vedant-Sood/floodlights/actions/runs/50771301763) and [main](https://github.com/Vedant-Sood/floodlights/actions/runs/50771582839) CI. M13 Linux wheel, pipx, one-file checks and generated replays passed. See REVIEWS.md. Next run the full local check and Windows build matrix.
+- M12 at 5466aca passed [branch](https://github.com/Vedant-Sood/floodlights/actions/runs/50771301763) and [main](https://github.com/Vedant-Sood/floodlights/actions/runs/50771582839) CI. M13 main at 558cabc passed [all four jobs](https://github.com/Vedant-Sood/floodlights/actions/runs/50774697819). Ubuntu Python 3.12 exercised an isolated pipx install and generated replay; Windows Python 3.12 exercised the unsigned one-file executable and generated replay. Python 3.11 packaging steps were skipped. These are synthetic integration checks; physical and release gates remain open. See REVIEWS.md and HUMAN_TODO.md.
+
+- Desktop reliability work on a dirty checkout based on 558cabc passed locked
+  Nox (188 tests) on Linux Python 3.12. A 30-second generated CLI soak was
+  degraded: four unhealthy cycles, 35 accepted vision results over 22,421 ms
+  of estimated replay (1.56/s); audio output was unavailable and results were
+  missing or stale. An earlier concurrent-load run recorded a stuck depth
+  worker and the child aborted at shutdown. The supervisor and timeout tests
+  contain and report such failures; neither run validates a target device.

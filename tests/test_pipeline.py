@@ -2,6 +2,7 @@ import asyncio
 from threading import Event
 
 import numpy as np
+import pytest
 
 from floodlight.app import DesktopPipeline, Inputs, Processors
 from floodlight.config import Settings
@@ -151,6 +152,80 @@ def test_no_input_never_starts_models():
     )
     asyncio.run(pipeline.run(0.1))
     assert not calls
+
+
+def test_stalled_worker_blocks_next_pipeline_until_it_exits(monkeypatch):
+    import floodlight.app as app
+
+    entered = Event()
+    release = Event()
+
+    def blocked_camera(stop, replay):
+        entered.set()
+        release.wait()
+        return iter(())
+
+    monkeypatch.setattr(app, "_SHUTDOWN_TIMEOUT_S", 0.05)
+    first = DesktopPipeline(
+        Settings(),
+        Inputs(0, None, no_mic=True),
+        Processors(lambda: lambda _: ([], ()), None, lambda: lambda _: []),
+        TestOutput(),
+        monotonic_ms,
+        blocked_camera,
+    )
+    second = _pipeline(TestOutput())
+    try:
+        asyncio.run(first.run(0.05))
+        assert entered.is_set()
+        assert first.timings.summary()["counts"]["shutdown_stalls"] == 1
+        assert first._camera.thread is not None and first._camera.thread.is_alive()
+        with pytest.raises(RuntimeError, match="previous pipeline worker"):
+            asyncio.run(second.run(0.05))
+        assert second._camera.thread is None
+    finally:
+        release.set()
+        if first._camera.thread is not None:
+            first._camera.thread.join(timeout=1)
+    assert first._camera.thread is not None and not first._camera.thread.is_alive()
+    asyncio.run(second.run(0.05))
+
+
+def test_worker_is_tracked_when_later_startup_fails(monkeypatch):
+    import floodlight.app as app
+
+    entered = Event()
+    release = Event()
+
+    def blocked_camera(stop, replay):
+        entered.set()
+        release.wait()
+        return iter(())
+
+    def fail_launch(work):
+        assert entered.wait(1)
+        raise RuntimeError("launch failed")
+
+    monkeypatch.setattr(app, "_SHUTDOWN_TIMEOUT_S", 0.05)
+    first = DesktopPipeline(
+        Settings(),
+        Inputs(0, None, no_mic=True),
+        Processors(lambda: lambda _: ([], ()), None, lambda: lambda _: []),
+        TestOutput(),
+        monotonic_ms,
+        blocked_camera,
+    )
+    monkeypatch.setattr(first._vision, "launch", fail_launch)
+    try:
+        with pytest.raises(RuntimeError, match="launch failed"):
+            asyncio.run(first.run(0.05))
+        assert first.timings.summary()["counts"]["shutdown_stalls"] == 1
+        with pytest.raises(RuntimeError, match="previous pipeline worker"):
+            asyncio.run(_pipeline(TestOutput()).run(0.05))
+    finally:
+        release.set()
+        if first._camera.thread is not None:
+            first._camera.thread.join(timeout=1)
 
 
 def test_late_model_results_cannot_confirm_next_observation():

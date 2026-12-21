@@ -5,6 +5,23 @@ comfortable volume. Keep using established mobility aids. Never use this
 prototype to decide when to cross or to test against actual traffic.
 Keep names, camera and microphone data, GPS traces and secrets private.
 
+## Supervised desktop matrix
+
+These checks are pending on each reference device. Record the revision, OS,
+device selections, failures, recovery times and attempts as well as successes.
+Use generated or consented material and do not put raw recordings in the repo.
+
+| Target | Setup | Pending checks |
+|---|---|---|
+| Linux reference laptop | Camera, PipeWire microphone, wired headset, eSpeak, Orca | Installed startup and keyboard controls; actual audible interruption and latency; camera cover/uncover and disconnect/reconnect; microphone and output loss/recovery; quit and Ctrl+C with sensors stopped. |
+| Windows reference laptop | Camera, default microphone, wired headset, SAPI, NVDA | Repeat the same installed-program, accessibility, loss/recovery, acoustic and shutdown checks. |
+
+On both, record startup time and behavior under concurrent load. Run the
+30-minute generated soak in section 7 and record its cycle counts, freshness,
+resource growth and unhealthy cycles; it does not test physical sensing or
+acoustic delivery. The user reported working microphone capture after the
+PipeWire fix; the selected source and recovery were not independently verified.
+
 ## 1. Update and check dependencies
 
 For an existing, clean checkout run the following commands. Stop if Git reports

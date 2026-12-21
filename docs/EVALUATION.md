@@ -37,6 +37,16 @@ uv run --offline --locked floodlight bench --max-seconds 30 --report reports/loc
 uv run --offline --locked floodlight soak --max-seconds 60 --report reports/local-soak.json
 ```
 
+Bench and soak report every cycle, their counters and an aggregate vision rate
+computed from summed accepted results and summed estimated replay milliseconds.
+The replay-time estimate is capped by media duration and can include startup
+and shutdown; it is not measured capture time. Inspect the `issues` list on
+each cycle and the overall `status`. Missing fresh results, stale results,
+unavailable output or stalled shutdown make diagnostics degraded or incomplete
+and the command exits nonzero. A failed setup may leave an older report in
+place; the command identifies it as prior output. These generated measurements
+do not establish physical audio delivery or route safety.
+
 The generated set contains two five-second, 640 × 360, 15 FPS clips.
 One shows a large central chair with a warning-level obstacle label.
 The other contains translated texture and a 330 Hz tone with no hazard

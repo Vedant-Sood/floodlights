@@ -20,7 +20,7 @@ import psutil
 
 from floodlight.app import DesktopPipeline, Inputs, model_processors
 from floodlight.config import Settings
-from floodlight.demo import generate
+from floodlight.exercise_setup import generate_bounded
 from floodlight.io.audio_out import AudioOut, DesktopTTS, NullTTS
 from floodlight.io.replay import monotonic_ms
 from floodlight.models.registry import model_cache, registry
@@ -149,6 +149,50 @@ def _git_state() -> dict[str, str | bool | None]:
         return {"revision": None, "working_tree_dirty": None}
 
 
+def _aggregate(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Sum cycle counts and replay estimates; never average cycle rates."""
+    counts: dict[str, int] = {}
+    for run in runs:
+        for name, value in run["counts"].items():
+            counts[name] = counts.get(name, 0) + value
+    replay_ms = sum(run["estimated_replay_ms"] for run in runs)
+    accepted = counts.get("vision_accepted", 0)
+    unhealthy = [index for index, run in enumerate(runs, 1) if run["issues"]]
+    return {
+        "cycle_count": len(runs),
+        "unhealthy_cycles": unhealthy,
+        "counts": counts,
+        "estimated_replay_ms": replay_ms,
+        "accepted_vision_results": accepted,
+        "accepted_vision_results_per_second": (
+            round(accepted * 1000 / replay_ms, 2) if replay_ms else None
+        ),
+        "denominator_note": (
+            "Sum of per-cycle estimates capped at media duration; includes startup and "
+            "shutdown when shorter than the media, not measured capture time."
+        ),
+    }
+
+
+def _cycle_issues(
+    counts: dict[str, int], *, depth_enabled: bool, output_unavailable: bool
+) -> list[str]:
+    """Flag missing fresh results and known shutdown or output failures."""
+    issues = [
+        f"no_fresh_{name}_results"
+        for name in ("vision", "audio", *(["depth"] if depth_enabled else []))
+        if counts.get(f"{name}_accepted", 0) == 0
+    ]
+    for name in ("vision", "audio", *(["depth"] if depth_enabled else [])):
+        if counts.get(f"{name}_stale_or_reordered", 0):
+            issues.append(f"{name}_stale_or_reordered_results")
+    if counts.get("shutdown_stalls", 0):
+        issues.append("shutdown_stalls")
+    if output_unavailable:
+        issues.append("output_unavailable")
+    return issues
+
+
 def exercise(
     settings: Settings,
     seconds: float,
@@ -161,14 +205,15 @@ def exercise(
     cache = model_cache()
     started = monotonic_ms()
     info = RunInfo(settings)
-    runs = []
+    runs: list[dict[str, Any]] = []
     profiling = repeats and not tracemalloc.is_tracing()
     if profiling:
         tracemalloc.start()
     try:
         with tempfile.TemporaryDirectory(prefix="floodlight-demo-") as directory:
             media_s = min(6, seconds) if repeats else seconds
-            video, audio = generate(Path(directory), media_s)
+            setup_budget = seconds - (monotonic_ms() - started) / 1000
+            video, audio = generate_bounded(Path(directory), media_s, timeout_seconds=setup_budget)
             dataset = {
                 "version": "synthetic-offline-replay-v2",
                 "dimensions": [640, 360],
@@ -204,15 +249,22 @@ def exercise(
                 summary.update(
                     {
                         "run_ms": run_ms,
-                        "active_replay_ms": replay_ms,
-                        "accepted_vision_fps": round(accepted * 1000 / replay_ms, 2),
+                        "estimated_replay_ms": replay_ms,
+                        "estimated_accepted_vision_results_per_second": round(
+                            accepted * 1000 / replay_ms, 2
+                        ),
                         "frames_without_accepted_vision_result": max(0, captured - accepted),
                         "output_unavailable": output.unavailable,
+                        "issues": _cycle_issues(
+                            counts,
+                            depth_enabled=settings.hazards.terrain.enabled,
+                            output_unavailable=output.unavailable,
+                        ),
                         "resources_after": _resources(),
                     }
                 )
                 runs.append(summary)
-                if not repeats:
+                if not repeats or counts.get("shutdown_stalls", 0):
                     break
         outcome: dict[str, object] = {
             "tier": "B: real models, generated inputs",
@@ -221,6 +273,14 @@ def exercise(
             "dataset": dataset,
             "scope": "Generated 640x360 replay. Parent process only, no interactive features.",
             "runs": runs,
+            "aggregate": _aggregate(runs),
+            "status": (
+                "incomplete"
+                if not runs or runs[-1]["counts"].get("shutdown_stalls", 0)
+                else "degraded"
+                if any(run["issues"] for run in runs)
+                else "completed"
+            ),
         }
         if profiling:
             current, peak = tracemalloc.get_traced_memory()

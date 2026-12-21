@@ -1,14 +1,19 @@
-"""Start Floodlight or one of its two local pipe workers in an installed or frozen app."""
+"""Start Floodlight or a local worker in an installed or frozen app."""
 
 import sys
 from typing import Literal
 
 
-def worker_command(role: Literal["speech", "snapshot"]) -> list[str]:
+def worker_command(role: Literal["speech", "snapshot", "exercise-setup", "exercise"]) -> list[str]:
     """Return a fixed worker entry point. Sensor content travels on stdin."""
     if getattr(sys, "frozen", False):
         return [sys.executable, "--floodlight-worker", role]
-    module = "floodlight.io.tts_child" if role == "speech" else "floodlight.models.adapters.vlm"
+    module = {
+        "speech": "floodlight.io.tts_child",
+        "snapshot": "floodlight.models.adapters.vlm",
+        "exercise-setup": "floodlight.exercise_setup",
+        "exercise": "floodlight.exercise_supervisor",
+    }[role]
     return [sys.executable, "-I", "-m", module]
 
 
@@ -26,6 +31,16 @@ def main() -> None:
 
             del sys.argv[1:3]
             speech()
+            return
+        if role == ["exercise-setup"] and len(sys.argv) == 5:
+            from floodlight.exercise_setup import worker_main
+
+            worker_main(sys.argv[3:])
+            return
+        if role == ["exercise"] and len(sys.argv) == 6:
+            from floodlight.exercise_supervisor import worker_main
+
+            worker_main(sys.argv[3:])
             return
         raise SystemExit(2)
 
