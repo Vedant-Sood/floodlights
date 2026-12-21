@@ -5,7 +5,8 @@ It supplements a white cane or guide dog. Keep using your primary mobility aid.
 
 ## Run on Linux or Windows
 
-Use Python 3.11 or 3.12 and uv. Linux audio playback and capture require PortAudio.
+Use Python 3.11 or 3.12 and uv. PortAudio handles default capture and earcons.
+On Linux, PipeWire capture is available via `--mic pw-record`.
 The default Linux speech backend also needs eSpeak NG. On Windows, the default
 speech backend uses SAPI5.
 
@@ -17,7 +18,8 @@ uv run floodlight run --max-seconds 60
 ```
 
 Model downloads run on request. The hazard pipeline uses cached models and works
-offline. `floodlight models verify` checks all cached artifacts.
+offline. `floodlight models verify` checks the three core artifacts. Add
+`--id voice` or `--id vlm` to verify the optional bundle you installed.
 
 Replay local inputs together using a 16 kHz WAV file.
 
@@ -66,3 +68,9 @@ Type `help` for commands. People recognition and online maps default off.
 ## Perception review
 
 See [the Phase 2.1 checks](docs/PERCEPTION.md) before hardware evaluation.
+
+See [the detector comparison](docs/DETECTOR_EVALUATION.md) and
+[the optional snapshot guide](docs/MULTIMODAL.md). The experimental
+offline `look closer` command can suggest one object in a past image.
+It can be wrong even when both models agree. Live alerts continue to
+use the fast detectors. No snapshot weights download by default.

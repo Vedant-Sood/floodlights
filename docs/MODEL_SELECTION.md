@@ -41,3 +41,26 @@ Keep Nano on the live path. Tiny is a separately provisioned comparison
 model. The shared drawing and one noise image cannot rank field accuracy.
 Neither mobile RAM nor acoustic latency was measured. See
 [method and limitations](DETECTOR_EVALUATION.md).
+
+## Phase 2.3 snapshot experiment
+
+A pretrained SmolVLM-256M-Instruct bundle provides an aligned vision
+encoder and language decoder. The existing fast detector remains the
+default. A larger model would need a separate resource evaluation.
+Combining unrelated weights would lack a learned mapping between
+image and text features. The optional model uses one global view to
+bound cost. Small objects, crowded scenes and unusual angles remain difficult.
+
+[Ten generated probes](https://github.com/Vedant-Sood/floodlights/actions/runs/50651815581)
+at 4a6abe6 used Ubuntu x86-64, Python 3.12 and ONNX Runtime 1.32.0 CPU
+with one thread per session. The model returned Chair for four versions
+of one drawing, including a partial and a wide view, and Table for a
+table. The noun filter rejected Cups for one cup, Symbol for a ball,
+Numberless for noise, Bird for gray and Number for stripes. The app
+also rejects a flat view before inference. These are development examples.
+Do not derive a field accuracy estimate from them.
+
+The raw probe took 3.47–3.55 seconds per image, including artifact checks
+and session loading. Peak process RSS was 451,604 KiB. This excludes the
+desktop pipeline, child startup and audio delivery. Phone performance,
+thermal limits and field accuracy are unknown. See [instructions](MULTIMODAL.md).

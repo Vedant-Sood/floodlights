@@ -35,3 +35,14 @@ Native traffic remains unaudited. Online mode allows the chosen map provider
 to receive queries, location and route endpoints, including reroute requests.
 No map credentials, coordinates, transcript, identity or text recognition
 results belong in diagnostic logs. Keep private GPX and route files outside Git.
+
+## Optional snapshot requests
+
+With `--multimodal` enabled only an explicit request sends a resized frame
+to a local model process through a pipe. It receives a fixed question and
+no transcript or location. The child uses the Python offline guard and
+disables ONNX Runtime telemetry before inference. No camera image is
+written to disk by this feature. It returns a permitted object word or an
+empty answer on success. Results can be visible in the terminal or heard
+nearby. The development probe prints raw responses only for generated
+images. Keep private inputs out of that probe.

@@ -101,3 +101,8 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 - The Linux microphone branch passed CI on Ubuntu and Windows. Live PipeWire
   checks remain open. Phase 2.2 recorded a generated comparison on Ubuntu
   in reports/detector-development.json. Next evaluate on authorized labels.
+
+- Phase 2.3 at 3e16a13 passed Windows and Linux checks. Linux local
+  `uv run --locked nox -s check` passed 139 tests with Tesseract.
+  Generated CLI and voice results are in REVIEWS.md. Verify the final
+  dispatch guard before advancing to M12. Hardware gates remain open.

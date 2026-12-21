@@ -21,3 +21,6 @@
 
 - D-018. Recover from overload throttling only after sustained fast inference, with growing waits after relapses, to avoid repeated terrain pause and resume notices.
 - D-019. Require a post-resumption depth capture before clearing the terrain pause. Discard audio overlap and temporal evidence across overflows. Recheck route announcements against the current location at dispatch.
+
+- D-020. Keep the default detector on Nano. Compare Tiny separately with the same labels. Generated fixtures cannot rank field accuracy.
+- D-021. Use an aligned vision encoder and language decoder only on request. A short-lived ONNX process trades repeated startup cost for cancellation and memory release. Restrict output to one permitted noun with uncertainty. Keep hazard decisions independent.

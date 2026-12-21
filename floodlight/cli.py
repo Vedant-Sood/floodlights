@@ -62,7 +62,7 @@ def _selected(model_id: str | None) -> list[ModelSpec]:
         return [entries[name] for name in ("voice", "decoder", "vocab")]
     if model_id in entries:
         return [entries[model_id]]
-    raise typer.BadParameter(f"Choose one of: {', '.join(entries)}.", param_hint="--id")
+    raise typer.BadParameter(f"Choose one of: vlm, {', '.join(entries)}.", param_hint="--id")
 
 
 def _report_models(model_id: str | None) -> bool:
@@ -85,7 +85,7 @@ def list_models() -> None:
 
 @models.command("pull")
 def pull_models(model_id: Annotated[str | None, typer.Option("--id")] = None) -> None:
-    """Download selected models and verify their SHA-256."""
+    """Download core models, or use --id voice or --id vlm for optional bundles."""
     with httpx.Client(timeout=25) as client:
         for spec in _selected(model_id):
             try:

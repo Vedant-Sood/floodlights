@@ -755,6 +755,10 @@ class DesktopPipeline:
                             and selected.dedupe_key != assistant.voice_key
                         ):
                             continue
+                        if selected.dedupe_key.startswith("snapshot:") and (
+                            not assistant.snapshot or not assistant.snapshot.current(selected)
+                        ):
+                            continue
                         if not assistant.navigation_reply_current(selected):
                             continue
                         assistant.last = selected

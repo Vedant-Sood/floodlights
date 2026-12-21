@@ -107,10 +107,13 @@ def test_snapshot_busy_cancel_and_recovery(monkeypatch):
     notice = service.update(False, monotonic_ms())
     assert notice.capture_ms == frame.t_ms and notice.severity == Severity.INFO
     assert not notice.interrupt and notice.bearing_deg is None
+    assert service.current(notice)
     worker.last = notice
     assert "new snapshot" in worker.handle("repeat")
     service.request(frame, {"chair"})
     service._thread.join(timeout=1)
+    # A second request invalidates the earlier reply even on the same captured frame.
+    assert not service.current(notice)
     assert service.update(False, frame.t_ms + 8000) is None
     service.close()
 

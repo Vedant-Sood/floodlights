@@ -233,3 +233,19 @@ matching is one-to-one, malformed boxes are rejected, and repeated timing
 samples do not inflate the number of labeled examples. Keep the faster Nano
 as the provisional live detector. The comparison script runs offline with
 preinstalled models. Removed branch-only provisioning after measurement.
+
+## Phase 2.3 review from 8fef822
+
+Confirmed the model bundle requires an explicit pull and command. The child
+checks pinned sizes and hashes and returns only a permitted noun. A result
+keeps its frame timestamp, carries information priority and cannot modify
+hazards. A request ID invalidates earlier answers queued behind other speech.
+The run stops the child on cancel, loss of usable vision or overload.
+
+[Ubuntu replay](https://github.com/Vedant-Sood/floodlights/actions/runs/50651815581)
+cancelled a request, retried, answered status while working and continued
+reporting the generated chair. One result reached terminal dispatch.
+Audio output was unavailable. The [Windows SAPI probe](https://github.com/Vedant-Sood/floodlights/actions/runs/50652218801)
+matched all 13 synthetic commands including three snapshot requests.
+This measures generated speech recognition only. See MODEL_SELECTION.md
+for raw model mistakes. Branch-only provisioning was removed.

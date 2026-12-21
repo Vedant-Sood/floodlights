@@ -25,3 +25,9 @@ software amplitude.
 
 Supervise any real-world trials in controlled conditions with established
 mobility aids. The benchmark and demonstration use generated inputs.
+
+The optional `look closer` command describes an earlier frame. It can invent
+objects, miss objects or agree with a mistaken detector. It cannot assess
+crossings, people, distances or motion. Its information-priority replies do
+not change hazard decisions. A busy or degraded system may cancel the
+request or let the answer expire.

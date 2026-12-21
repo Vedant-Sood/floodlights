@@ -95,3 +95,18 @@ tests/test_detector_evaluation.py covers deterministic matching and malformed
 boxes. The real pinned Nano and Tiny ONNX exports ran on generated images
 under Ubuntu CPU. See reports/detector-development.json. Held-out accuracy,
 seated-person recall, phone resources and physical latency remain unmeasured.
+
+### Phase 2.3 local snapshot
+
+VERIFIED_SYNTHETIC. cli.py, workers/assistant.py, workers/snapshot.py,
+models/adapters/vlm.py and app.py. Tier A uses tests/test_multimodal.py
+for opt-in, model integrity, input layout, cancellation, expiry and
+restricted output. Tier B uses the [pinned bundle](../MODELS.md) with
+ONNX Runtime CPU on Ubuntu and generated examples/check_vlm.py and
+examples/check_snapshot.py. Windows generated SAPI prompts went through
+the real Whisper tiny.en export and command parser. See REVIEWS.md.
+Tier C NOT EVALUATED. Physical performance and accessibility remain open.
+
+The user reported working microphone capture after the Linux follow-up.
+The selected source and recovery from device loss were not independently
+verified. This report does not establish acoustic delivery or accuracy.

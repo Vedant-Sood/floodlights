@@ -37,6 +37,10 @@ terminal and press Enter. The terminal shows replies independently of queued
 speech. Slow map requests or OCR can still delay commands. Avoid overlapping speech.
 Voice capture is disabled in file and GPX replay. There is no wake word.
 
+See [local snapshots](MULTIMODAL.md) for the optional `--multimodal`
+mode. Type `look closer` for an uncertain object guess on a past frame.
+Use `cancel` to interrupt snapshot analysis.
+
 Use `faster`, `slower`, `louder` and `quieter` for the default desktop
 speech engine. System volume and earcon level are separate. Use `less detail`,
 `normal detail` and `more detail` for scene length. `quiet mode` suppresses
@@ -128,8 +132,9 @@ supervision before any user trial. There is no independent mobility validation.
 
 For an optional speech development check, install FFmpeg with Flite support
 and the voice files above, then run `uv run --locked python examples/check_voice.py`.
-Two generated voices matched 16 of 20 prompts locally. One help request
+The original ten-prompt version matched 16 of 20 across two generated voices locally. One help request
 became status. Ahead, identification and cancel each went unrecognized once.
+On Windows try `uv run --locked python examples/check_voice.py --sapi` for the expanded set.
 These examples were used during development. They do not measure live accuracy.
 
 ## Linux audio troubleshooting

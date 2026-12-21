@@ -24,6 +24,7 @@ class Snapshot:
         self._thread: Thread | None = None
         self._child: subprocess.Popen[bytes] | None = None
         self._cancel = Event()
+        self._request_id = 0
         self.suspended = False
         self.results = LatestBuffer[Announcement](1)
 
@@ -32,6 +33,7 @@ class Snapshot:
             return "Snapshot analysis paused. Try describe."
         if self._thread and self._thread.is_alive():
             return "Already checking a snapshot."
+        self._request_id += 1
         self._cancel.clear()
         self.results.drain()
         self._thread = Thread(target=self._run, args=(frame, labels), daemon=True, name="snapshot")
@@ -46,13 +48,21 @@ class Snapshot:
                 child.kill()
         self.results.drain()
 
+    def current(self, notice: Announcement) -> bool:
+        """Check that a reply waiting behind other speech still belongs to this request."""
+        return (
+            not self.suspended
+            and not self._cancel.is_set()
+            and notice.dedupe_key == f"snapshot:{self._request_id}"
+        )
+
     def update(self, suspended: bool, now: int) -> Announcement | None:
         """Discard interrupted work and expired answers before arbitration."""
         if suspended and not self.suspended:
             self.cancel()
         self.suspended = suspended
         notice = self.results.take_latest()
-        if suspended or self._cancel.is_set() or notice is None or now >= notice.expires_ms:
+        if notice is None or not self.current(notice) or now >= notice.expires_ms:
             return None
         return notice
 
@@ -113,7 +123,7 @@ class Snapshot:
                 Severity.INFO,
                 None,
                 None,
-                f"snapshot:{frame.t_ms}",
+                f"snapshot:{self._request_id}",
                 False,
                 expires,
                 capture_ms=frame.t_ms,

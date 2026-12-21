@@ -38,3 +38,24 @@ YOLOX Tiny 0.1.1rc0 FP32, Apache-2.0 per the
 Revision, byte count and SHA-256 are in floodlight/models/optional.yaml.
 The offline evaluator compares this export with Nano. No live detector
 switch or redistribution of model weights is included.
+
+### Optional snapshot bundle
+
+`floodlight models pull --id vlm` installs four pinned files from
+[SmolVLM-256M-Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct/tree/d039ab0d4b9311b617e8ffec1d06c8464364aeb3).
+The upstream model card lists Apache-2.0. The
+[snapshot manifest](floodlight/models/multimodal.yaml) records each digest
+and size. The Q4 vision encoder and merged decoder, INT8 token embeddings
+and tokenizer JSON total 182,281,968 bytes. No remote Python code is used.
+
+| Locally installed selection | Artifact bytes |
+| --- | ---: |
+| Core detector, depth and sound | 47,011,811 |
+| Core plus snapshot | 229,293,779 |
+| Core, snapshot and English voice | 270,878,646 |
+| Above plus YuNet and SFace | 309,807,588 |
+| All of the above plus evaluation-only Tiny | 330,027,250 |
+
+File sizes exclude the runtime, dependencies, staging files and memory.
+The last two sets exceed 300 MB. Review model and training data terms
+separately before distributing weights. See [measurements](docs/MODEL_SELECTION.md).

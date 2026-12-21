@@ -1,4 +1,12 @@
-# Wave 2 handoff
+# Current handoff
+
+Phase 2.3 follows main 8fef822. Generated replay and speech checks at
+3e16a13 and earlier are in REVIEWS.md. Local Linux passed 139 tests.
+Rerun `uv run --locked nox -s check` for the final dispatch guard.
+Next implement M12 evaluation and performance, then M13 documentation
+and packaging. Keep physical, mobile and licensed distribution gates open.
+
+## Earlier Wave 2 handoff
 
 Phase 2 integrates the desktop audio fixes from cde9fb7. The M7–M10 desktop
 implementation passed local checks on Linux with Python 3.11 and 3.12.
