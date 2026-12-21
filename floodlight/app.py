@@ -51,6 +51,26 @@ from floodlight.workers.watchdog import RestartBudget, Watchdog, worker_issue
 T = TypeVar("T", bound=Timestamped)
 VisionResult = tuple[list[Hazard], tuple[Box, ...]]
 
+# A daemon thread cannot be forcibly stopped. Keep references to workers that
+# missed shutdown so a later run does not overlap their device/model activity.
+_stalled_workers: set[Thread] = set()
+_stalled_workers_lock = Lock()
+_SHUTDOWN_TIMEOUT_S = 3.0
+
+
+def _check_stalled_workers() -> None:
+    with _stalled_workers_lock:
+        _stalled_workers.intersection_update(
+            {worker for worker in _stalled_workers if worker.is_alive()}
+        )
+        if _stalled_workers:
+            raise RuntimeError("A previous pipeline worker is still running after shutdown.")
+
+
+def _remember_stalled_workers(workers: list[Thread]) -> None:
+    with _stalled_workers_lock:
+        _stalled_workers.update(worker for worker in workers if worker.is_alive())
+
 
 @dataclass(frozen=True)
 class Inputs:
@@ -592,6 +612,7 @@ class DesktopPipeline:
 
     async def run(self, max_seconds: float) -> None:
         """Run until the replay ends or max_seconds elapses."""
+        _check_stalled_workers()
         started = self._clock()
         replay = ReplayClock(started, self._clock)
         watchdog = Watchdog(started)
@@ -599,41 +620,41 @@ class DesktopPipeline:
         if assistant:
             assistant.mic_available = False
             assistant.keyboard_only = self._inputs.no_mic
-        greeting = assistant.start() if assistant else ""
-        if self._inputs.no_mic:
-            greeting = self._text["mic_disabled"] + " " + greeting
-        mode = (
-            self._text["demo_inactive"]
-            if self._demonstration
-            else self._text["replay"]
-            if self._replay
-            else ""
-        )
-        start_notice = Announcement(
-            " ".join(filter(None, (mode, self._text["safety"], greeting))),
-            Severity.INFO,
-            None,
-            None,
-            "first-run",
-            False,
-            started + 10000,
-        )
-        self._output.start(start_notice, started)
-        self._camera.launch(lambda: self._capture_camera(replay))
-        if self._inputs.no_mic:
-            self._mic.mark(ended=True)
-        else:
-            self._mic.launch(lambda: self._capture_microphone(replay))
-            self._sound.launch(lambda: self._infer("audio", self._sound, self._build_sound))
-        self._vision.launch(lambda: self._infer("vision", self._vision, self._build_vision))
-        if self._processors.depth is not None:
-            self._depth.launch(lambda: self._infer("depth", self._depth, self._build_depth))
-        recent_audio: deque[Hazard] = deque(maxlen=100)
-        drained_at: int | None = None
-        health_due = started
-        previous_issues: set[str] = set()
-        ready = False
         try:
+            greeting = assistant.start() if assistant else ""
+            if self._inputs.no_mic:
+                greeting = self._text["mic_disabled"] + " " + greeting
+            mode = (
+                self._text["demo_inactive"]
+                if self._demonstration
+                else self._text["replay"]
+                if self._replay
+                else ""
+            )
+            start_notice = Announcement(
+                " ".join(filter(None, (mode, self._text["safety"], greeting))),
+                Severity.INFO,
+                None,
+                None,
+                "first-run",
+                False,
+                started + 10000,
+            )
+            self._output.start(start_notice, started)
+            self._camera.launch(lambda: self._capture_camera(replay))
+            if self._inputs.no_mic:
+                self._mic.mark(ended=True)
+            else:
+                self._mic.launch(lambda: self._capture_microphone(replay))
+                self._sound.launch(lambda: self._infer("audio", self._sound, self._build_sound))
+            self._vision.launch(lambda: self._infer("vision", self._vision, self._build_vision))
+            if self._processors.depth is not None:
+                self._depth.launch(lambda: self._infer("depth", self._depth, self._build_depth))
+            recent_audio: deque[Hazard] = deque(maxlen=100)
+            drained_at: int | None = None
+            health_due = started
+            previous_issues: set[str] = set()
+            ready = False
             while (now := self._clock()) - started < math.ceil(1000 * max_seconds):
                 self._output.tick(now)
                 for stamp, state in self._camera_health.drain():
@@ -796,15 +817,22 @@ class DesktopPipeline:
                 await asyncio.sleep(0.008)
         finally:
             self._stop.set()
-            getattr(self._output, "close", self._output.stop)()
-            if assistant:
-                assistant.close()
-            deadline = time.monotonic() + 3
-            for job in (self._vision, self._sound, self._depth, self._camera, self._mic):
-                if job.thread is not None:
-                    job.thread.join(timeout=max(0, deadline - time.monotonic()))
-                    if job.thread.is_alive():
-                        self.timings.count("shutdown_stalls")
-                        logging.getLogger("floodlight.workers").warning(
-                            "%s did not stop before the shutdown deadline.", job.name
-                        )
+            try:
+                try:
+                    getattr(self._output, "close", self._output.stop)()
+                finally:
+                    if assistant:
+                        assistant.close()
+            finally:
+                deadline = time.monotonic() + _SHUTDOWN_TIMEOUT_S
+                stalled_workers = []
+                for job in (self._vision, self._sound, self._depth, self._camera, self._mic):
+                    if job.thread is not None:
+                        job.thread.join(timeout=max(0, deadline - time.monotonic()))
+                        if job.thread.is_alive():
+                            stalled_workers.append(job.thread)
+                            self.timings.count("shutdown_stalls")
+                            logging.getLogger("floodlight.workers").warning(
+                                "%s did not stop before the shutdown deadline.", job.name
+                            )
+                _remember_stalled_workers(stalled_workers)

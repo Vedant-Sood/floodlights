@@ -34,7 +34,8 @@ jobs:
         if: &model_check >-
           github.repository == 'Vedant-Sood/floodlights' && github.event_name == 'push' &&
           matrix.python == '3.12' &&
-          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/phase-3.'))
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/phase-3.') ||
+          github.ref == 'refs/heads/terra/desktop-reliability')
         run: uv run --locked floodlight models pull
       - name: Verify generated replay and dispatch measurements
         if: *model_check
@@ -59,6 +60,7 @@ jobs:
           uv pip check --python "$PIPX_HOME/venvs/floodlight/bin/python"
           .venv/bin/python scripts/check_install.py "$PIPX_BIN_DIR/floodlight"
           .venv/bin/python examples/check_replay.py --executable "$PIPX_BIN_DIR/floodlight"
+          .venv/bin/python scripts/check_soak_install.py "$PIPX_BIN_DIR/floodlight"
       - name: Freeze Windows CLI and check installed resources
         shell: bash
         if: steps.wheel.outcome == 'success' && runner.os == 'Windows'
@@ -66,6 +68,7 @@ jobs:
           uv run --offline --locked --no-dev --group packaging python scripts/build_desktop.py
           uv run --offline --locked --no-dev --group packaging python scripts/check_install.py dist/floodlight.exe --frozen
           uv run --offline --locked --no-dev --group packaging python examples/check_replay.py --executable dist/floodlight.exe
+          uv run --offline --locked --no-dev --group packaging python scripts/check_soak_install.py dist/floodlight.exe
       - name: Retain checked Windows build for project testing
         if: steps.wheel.outcome == 'success' && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

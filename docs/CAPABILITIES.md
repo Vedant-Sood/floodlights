@@ -136,9 +136,11 @@ verified. This report does not establish acoustic delivery or accuracy.
   inventory checks. Tier B invoked examples/check_replay.py with the
   installed pipx command and the frozen program. Both used the three
   pinned ONNX Runtime CPU models and generated media. See REVIEWS.md.
-- IMPLEMENTED_UNVERIFIED pending Windows job results. The Checks workflow
-  builds an unsigned console executable and runs the same bounded smoke
-  tests on Python 3.12. See [build instructions](PACKAGING.md).
+- VERIFIED_SYNTHETIC on Windows hosted CI Python 3.12 at main 558cabc.
+  The [Checks run](https://github.com/Vedant-Sood/floodlights/actions/runs/50774697819)
+  built an unsigned console executable and passed installed-resource and
+  generated replay checks with the pinned models. See
+  [build instructions](PACKAGING.md). This is not release or device validation.
 - IMPLEMENTED_UNVERIFIED. [Keyboard guide](USER_GUIDE.md) and installed
   desktop accessibility. Physical playback, device recovery and NVDA or
   Orca testing need supervised sessions. Tier C NOT EVALUATED.
