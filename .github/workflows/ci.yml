@@ -39,3 +39,49 @@ jobs:
       - name: Verify generated replay and dispatch measurements
         if: *model_check
         run: uv run --offline --locked python examples/check_replay.py
+
+      - name: Build a locked wheel for installation checks
+        id: wheel
+        shell: bash
+        if: *model_check
+        run: |
+          uv sync --locked --no-dev --group packaging --python 3.12
+          uv build --offline --wheel --no-build-isolation --out-dir dist
+          uv export --locked --no-dev --no-emit-project --format requirements-txt --no-header --output-file dist/runtime-constraints.txt --quiet
+      - name: Exercise the isolated pipx install on Ubuntu
+        if: steps.wheel.outcome == 'success' && runner.os == 'Linux'
+        shell: bash
+        run: |
+          export PIPX_HOME="$RUNNER_TEMP/test-pipx"
+          export PIPX_BIN_DIR="$RUNNER_TEMP/test-pipx-bin"
+          export PIPX_MAN_DIR="$RUNNER_TEMP/test-pipx-man"
+          .venv/bin/pipx install --backend uv --python "$PWD/.venv/bin/python" --pip-args="--constraint=$PWD/dist/runtime-constraints.txt" "$PWD"/dist/floodlight-*.whl
+          uv pip check --python "$PIPX_HOME/venvs/floodlight/bin/python"
+          .venv/bin/python scripts/check_install.py "$PIPX_BIN_DIR/floodlight"
+          .venv/bin/python examples/check_replay.py --executable "$PIPX_BIN_DIR/floodlight"
+      - name: Freeze Windows CLI and check installed resources
+        shell: bash
+        if: steps.wheel.outcome == 'success' && runner.os == 'Windows'
+        run: |
+          uv run --offline --locked --no-dev --group packaging python scripts/build_desktop.py
+          uv run --offline --locked --no-dev --group packaging python scripts/check_install.py dist/floodlight.exe --frozen
+          uv run --offline --locked --no-dev --group packaging python examples/check_replay.py --executable dist/floodlight.exe
+      - name: Retain checked Windows build for project testing
+        if: steps.wheel.outcome == 'success' && runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: floodlight-windows-x64-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            dist/floodlight.exe
+            dist/floodlight-*.whl
+            dist/SHA256SUMS
+            dist/runtime-constraints.txt
+            LICENSE
+            MODELS.md
+            THIRD_PARTY.md
+            docs/USER_GUIDE.md
+            docs/PACKAGING.md
+            docs/PRIVACY.md
+            docs/SAFETY.md

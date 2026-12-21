@@ -31,3 +31,16 @@ objects, miss objects or agree with a mistaken detector. It cannot assess
 crossings, people, distances or motion. Its information-priority replies do
 not change hazard decisions. A busy or degraded system may cancel the
 request or let the answer expire.
+
+## Commands, maps and installed builds
+
+Speech recognition can mishear a command. Use the keyboard to correct it.
+OCR, face matches and map instructions can all be wrong. A waypoint can
+be inaccurate, stale or on the other side of a road. A crossing caution
+says nothing about right of way. The desktop emergency exercise cannot
+call for help. Use your normal emergency arrangements.
+
+Check output and verify models again after installation or device changes.
+Use [the keyboard guide](USER_GUIDE.md). Installation checks and generated
+replays can pass when devices are absent. Physical warning time, critical
+recall, screen-reader usability and real-world mobility remain unverified.

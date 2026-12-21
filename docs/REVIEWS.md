@@ -267,3 +267,20 @@ and allows bounded drain time. Generated CLI replay passed locally and on
 both Python 3.12 CI runners. The cloud host still reported stalls and
 stale outputs. See PERFORMANCE.md for misses and duplicate warnings.
 No signed or unsigned conversion was substituted into a live model slot.
+
+## M13 packaging review
+
+From main 5466aca, tested the installed wheel in a separate Linux pipx
+environment on Python 3.12.14. The dependency check passed for 44 packages.
+The console resolved all three core model digests. PyInstaller built a
+141,883,976-byte local Linux executable. Both installs passed help, manifest
+and configuration checks from a temporary directory. The frozen binary
+rejected malformed snapshot data and an unknown worker role. Test inputs
+did not use a camera, microphone or private enrollment data.
+
+Both Linux programs ran examples/check_replay.py with the real three ONNX
+models, generated video, generated WAV, practice GPX and null speech. Both
+announced the camera limitation and matched the single drawn chair. Pipx
+produced one duplicate and the one-file program produced two. Both reported
+two degraded scenarios. Audio output was unavailable. This is integration
+evidence only. Review [open checks](BLOCKERS.md) before any physical trial.

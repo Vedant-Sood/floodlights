@@ -127,3 +127,21 @@ verified. This report does not establish acoustic delivery or accuracy.
 - IN_PROGRESS. Reference performance targets, all-feature peak memory and
   warning lead times. Tier C NOT EVALUATED. Physical alerts, labelled field
   accuracy and mobile performance remain unverified.
+
+### M13 distribution and guides
+
+- VERIFIED_SYNTHETIC on Linux x86-64 Python 3.12.14. floodlight/entry.py,
+  scripts/build_desktop.py and scripts/check_install.py. Tier A uses
+  tests/test_distribution.py for subprocess roles, package data and
+  inventory checks. Tier B invoked examples/check_replay.py with the
+  installed pipx command and the frozen program. Both used the three
+  pinned ONNX Runtime CPU models and generated media. See REVIEWS.md.
+- IMPLEMENTED_UNVERIFIED pending Windows job results. The Checks workflow
+  builds an unsigned console executable and runs the same bounded smoke
+  tests on Python 3.12. See [build instructions](PACKAGING.md).
+- IMPLEMENTED_UNVERIFIED. [Keyboard guide](USER_GUIDE.md) and installed
+  desktop accessibility. Physical playback, device recovery and NVDA or
+  Orca testing need supervised sessions. Tier C NOT EVALUATED.
+- NOT_STARTED. Android and iOS clients. [Port mapping](MOBILE_PORT.md)
+  documents proposed replacements, resource goals and test requirements.
+  No phone deployment or performance claim.

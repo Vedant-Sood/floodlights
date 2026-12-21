@@ -3,6 +3,15 @@
 Floodlight is a desktop prototype for on-device video and audio hazard alerts.
 It supplements a white cane or guide dog. Keep using your primary mobility aid.
 
+Use it only in controlled, supervised tests. Silence does not establish
+that a path is free of hazards. Never base a crossing decision on this app.
+
+Start with the [keyboard guide](docs/USER_GUIDE.md) and
+[installation instructions](docs/PACKAGING.md) for the source checkout,
+isolated pipx wheel or unsigned Windows engineering build. Review
+[verification limits](docs/CAPABILITIES.md) and the
+[phone port assessment](docs/MOBILE_PORT.md). This is a desktop project.
+
 ## Run on Linux or Windows
 
 Use Python 3.11 or 3.12 and uv. PortAudio handles default capture and earcons.
@@ -12,9 +21,11 @@ speech backend uses SAPI5.
 
 ```text
 uv sync --locked
-uv run floodlight models pull
-uv run floodlight doctor --probe-camera --tone
-uv run floodlight run --max-seconds 60
+uv run --locked floodlight models pull
+uv run --locked floodlight models verify
+uv run --locked floodlight output-test
+uv run --locked floodlight doctor --probe-camera
+uv run --locked floodlight run --max-seconds 60
 ```
 
 Model downloads run on request. The hazard pipeline uses cached models and works
@@ -24,7 +35,7 @@ offline. `floodlight models verify` checks the three core artifacts. Add
 Replay local inputs together using a 16 kHz WAV file.
 
 ```text
-uv run floodlight run --video sample.mp4 --audio sample.wav --max-seconds 20
+uv run --locked floodlight run --video sample.mp4 --audio sample.wav --max-seconds 20
 ```
 
 Use `--config config/default.yaml` with a copy of the configuration, or override

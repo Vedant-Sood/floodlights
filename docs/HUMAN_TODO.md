@@ -27,3 +27,17 @@
   onset and actual speaker output to measure delivered latency.
 - Static calibration needs authorized representative calibration clips.
   Never calibrate or approve model precision using the generated fixtures.
+
+## M13 deployment checks
+
+- Use the [desktop guide](USER_GUIDE.md) with NVDA on Windows and Orca on
+  Linux. Check keyboard startup, error recovery, spoken calibration guidance,
+  interruption and shutdown. Record where an assistant is still needed.
+- Verify the installed program with actual camera, headset, system voice,
+  device switching and output loss. Time cold start and critical audio
+  under concurrent activity. Verify no active sensing survives shutdown.
+- Review signing, Windows dependency license notices, OS-level offline behavior
+  and third-party redistribution before wider distribution. The CI build is
+  for project testing. There is no phone or release validation.
+- See [mobile port requirements](MOBILE_PORT.md) before testing a phone
+  implementation. New OS permissions and tactile output need direct tests.

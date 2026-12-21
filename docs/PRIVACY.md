@@ -46,3 +46,19 @@ written to disk by this feature. It returns a permitted object word or an
 empty answer on success. Results can be visible in the terminal or heard
 nearby. The development probe prints raw responses only for generated
 images. Keep private inputs out of that probe.
+
+## Builds and offline measurements
+
+The wheel and Windows test artifact contain application code, configuration
+and manifests. Model files are installed separately in the per-user cache.
+One-file execution extracts libraries to temporary storage. The CI workflow
+uses generated examples and lists the files retained for project testing.
+It does not upload a developer's checkout, caches, sensor streams or reports.
+
+Keep private datasets outside Git. The offline evaluator reads local files
+and writes aggregate scores, hashes, timing and system metadata. A dataset
+hash can link two runs to the same inputs. Treat reports as sensitive and
+inspect them before sharing. Use `reports/local-*.json` for local checks in
+a checkout. Git ignores these filenames, which does not encrypt them.
+Deleting an executable or uninstalling pipx leaves separate model caches,
+logs and user data in place. See [enrollment and deletion](WAVE_2.md).

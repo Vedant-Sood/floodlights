@@ -33,3 +33,12 @@ receiver or consented biometric evaluation was used. See HUMAN_TODO.md.
   Retesting with one vision thread also reported overload. Maintain expiry
   and suspension. Use the ordinary detector summary on constrained hosts.
   Measure under simultaneous vision, depth and sound load on target devices.
+
+## M13 reassessment
+
+B-001 through B-005 remain open. Local installation and generated
+replays did not exercise headset or camera loss, acoustic timing,
+screen readers, physical navigation, representative calibration or
+accuracy. The CPU-only cloud run missed the throughput goal.
+The Windows runtime and packaging dependencies require separate licensing
+and signing review before wider distribution. See HUMAN_TODO.md.

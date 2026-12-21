@@ -1,4 +1,4 @@
-# Desktop test checklist for Phases 1 and 2
+# Desktop test checklist
 
 Run from the repository root. Use a stationary setup with supervision and
 comfortable volume. Keep using established mobility aids. Never use this
@@ -41,8 +41,7 @@ uv run --locked floodlight run --help
 uv run --locked nox -s check
 ```
 
-The full check runs Ruff, formatting checks, mypy and pytest. Expect 93
-tests with Tesseract installed. The generated OCR test skips when the
+The full check runs Ruff, formatting checks, mypy and pytest. The generated OCR test skips when the
 executable is missing. To identify an individual failing test, run one group.
 
 ```sh
@@ -153,6 +152,11 @@ and bypasses the physical microphone.
 
 ## 5. Live checks
 
+Substitute your working microphone selector for every example of `--mic 12`.
+Use `--mic pw-record` for the PipeWire default or follow the named source
+examples below. See [the snapshot exercises](MULTIMODAL.md) to test an
+additional optional model independently of the hazard loop.
+
 ```sh
 uv run --locked floodlight run --mic 12 --camera 0 --max-seconds 60
 uv run --locked floodlight run --interactive --mic 12 --camera 0 --max-seconds 180
@@ -219,17 +223,18 @@ and disclose locations.
 ## 7. Benchmark and soak
 
 ```sh
-uv run --locked floodlight bench --max-seconds 15
-uv run --locked floodlight soak --max-seconds 60
-uv run --locked python -m json.tool reports/bench.json
-uv run --locked python -m json.tool reports/soak.json
+uv run --offline --locked floodlight eval --generated --max-seconds 60 --report reports/local-eval.json
+uv run --offline --locked floodlight bench --max-seconds 30 --report reports/local-bench.json
+uv run --offline --locked floodlight soak --max-seconds 60 --report reports/local-soak.json
+uv run --locked python -m json.tool reports/local-bench.json
+uv run --locked python -m json.tool reports/local-soak.json
 ```
 
 The benchmark uses one short generated clip. Soak repeats startup and shutdown.
 For an extended run, use a separate report.
 
 ```sh
-uv run --locked floodlight soak --max-seconds 1800 --report reports/soak-30min.json
+uv run --locked floodlight soak --max-seconds 1800 --report reports/local-soak-30min.json
 ```
 
 Record the Git revision, OS, device choices, observed warning messages,

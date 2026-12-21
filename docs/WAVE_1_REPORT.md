@@ -1,5 +1,8 @@
 # Floodlight Wave 1 report
 
+This is the historical Wave 1 report. See [current capabilities](CAPABILITIES.md)
+and [current development measurements](PERFORMANCE.md) for later work.
+
 ## Summary
 
 Wave 1 is an experimental desktop hazard prototype. The actual CLI runs local
@@ -74,7 +77,7 @@ and recorded one stale or reordered depth result. The preceding benchmark
 report was untracked when the soak recorded its Git status. The final alert
 review then removed obsolete health notices and prevented false recovery or
 readiness messages when replay ends or output is unavailable. See the raw
-[benchmark](../reports/bench.json) and [soak](../reports/soak.json).
+[benchmark](https://github.com/Vedant-Sood/floodlights/blob/5a31935a7478e66f27770e341e0fbb1b987d859a6a60fd60666218a148890af4/reports/bench.json) and [soak](../reports/soak.json).
 
 The benchmark used synthetic media and did not measure an audible alert,
 event-onset latency, field accuracy, or end-to-end warning lead time. These

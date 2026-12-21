@@ -29,3 +29,6 @@
 - D-023. Evaluate dynamic 8-bit exports outside the deployment cache. Both conversions missed the two generated chairs in the development probe. The default FP32 detector saw both. Keep the current detector and sound model pending independent labels and target hardware timings.
 
 - D-024. Keep the existing age limits and CPU defaults. The 640 × 360 benchmark missed the 10 FPS target on this shared host. See PERFORMANCE.md for each open target and mitigation. Capture and inference do not establish audible delivery.
+
+- D-025. Build a console wheel plus an unsigned one-file Windows test artifact. Keep PyInstaller and pipx in the separate locked packaging group. Use the same CLI and fixed speech and snapshot worker roles, with private data on pipes. Provision weights independently.
+- D-026. Exercise the installed program on generated inputs using the same pinned models as the source replay. Limit CI uploads to explicit distribution files and notices, on project pushes only. Keep hardware acceptance independent.

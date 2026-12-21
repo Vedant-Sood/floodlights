@@ -1,61 +1,29 @@
 # Current handoff
 
-M12 at 877630b passed all four branch jobs and 161 Linux tests.
-Reports record generated workloads, missed performance goals and no
-acoustic verification. Review PERFORMANCE.md. Next verify branch CI,
-then start M13 on a separate branch with `uv run --locked nox -s check`.
-Preserve private recordings and locally generated model candidates outside Git.
+Wave 3, M13 desktop packaging. Last verified main before this branch
+[5466aca](https://github.com/Vedant-Sood/floodlights/actions/runs/50771582839).
+M12 generated reports and rejected 8-bit candidates are in PERFORMANCE.md.
+M13 adds the isolated wheel, frozen worker entry points, Windows build CI,
+installation checks and keyboard guide. Linux Python 3.12 passed
+`uv run --locked nox -s check` with 171 tests. Linux pipx and frozen CLI
+replays matched the generated chair with duplicates and degraded sensing.
 
-## Earlier Wave 2 handoff
+Next check all four jobs on the exact phase-3.2/packaging revision.
+Verify the Windows artifact, recheck main and integrate only after clean
+CI. Preserve unrelated branches and private data.
 
-Phase 2 integrates the desktop audio fixes from cde9fb7. The M7–M10 desktop
-implementation passed local checks on Linux with Python 3.11 and 3.12.
-Follow [the guide](WAVE_2.md) for optional model setup, consent and privacy.
-Run these commands from the project root.
-
-```text
-uv sync --locked
+```sh
+git status --short --branch
+git log -1 --oneline
+uv sync --locked --python 3.12
 uv run --locked nox -s check
-uv run --locked floodlight nav --route examples/practice.json --gps examples/practice.gpx --max-seconds 12
-uv run --locked floodlight output-test
+uv run --offline --locked floodlight models verify
+uv run --offline --locked python examples/check_replay.py
 ```
 
-Next verify delivered output, hazard preemption and depth stalls under load
-on a supervised target desktop. No field validation has taken place. See
-[open checks](BLOCKERS.md) and [review](REVIEWS.md).
-
-## Historical Wave 1 handoff
-
-Wave 1 code and the integrated replay are ready for review. The release
-verification gates remain open because real-world input, acoustic devices and
-target hardware were unavailable.
-
-The last validated code commit is `8b7a34ab732738ca7aecb3d57b7565383cf8d58ab1d0fc5ec00317f8d7b67ef6`.
-Resume from the latest tested repository commit. Reconcile the working tree
-and `docs/CAPABILITIES.md`, then run:
-
-```text
-uv sync --locked
-uv run --locked nox -s check
-uv run --locked floodlight models pull
-uv run --locked floodlight demo
-```
-
-Next task in Wave 1 is to repeat the benchmark on the reference Linux/Windows
-hardware, confirm physical audio output and investigate stale results.
-Keep the freshly measured timing separate from the checked-in sample. Review
-open items in `BLOCKERS.md` before marking any physical acceptance gate passed.
-Wave 2 and Wave 3 remain deferred.
-
-Independent review started at locally green `286a322`. See REVIEWS.md for
-changes since that baseline. Repeat the locked checks above, then run
-`uv run --locked floodlight bench --max-seconds 8 --report reports/local-bench.json`
-on the reference hardware. Inspect stale counts and measure physical alert
-onset separately. Do not infer delivery from desktop dispatch.
-
-## Interactive input follow-up
-
-On the affected laptop, start with the default mic-test and compare an
-explicit input. Check typed status and describe with --no-mic and then
-with live capture. See [device checks](DEVICE_TESTS.md). Keep the stationary
-object reports separate from microphone diagnosis.
+If the core models are missing, provision them explicitly with
+`uv run --locked floodlight models pull`. Do not change the verified
+hashes. See PACKAGING.md for rebuilds and REVIEWS.md for earlier stages.
+Open gates include physical output, target throughput, real labels,
+calibration, redistribution and optional snapshots under CPU load.
+See BLOCKERS.md and HUMAN_TODO.md before any supervised trial.
