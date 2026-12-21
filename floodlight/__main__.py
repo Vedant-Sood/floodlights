@@ -1,3 +1,4 @@
-from floodlight.cli import app
+from floodlight.entry import main
 
-app()
+if __name__ == "__main__":
+    main()

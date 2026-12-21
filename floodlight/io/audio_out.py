@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 
 from floodlight.config import Audio, Speech
 from floodlight.core.types import Announcement, Severity
+from floodlight.entry import worker_command
 from floodlight.io.earcons import RATE, output_rate, stereo, synthesize
 from floodlight.io.haptics import HapticsOut, LoggingHaptics
 from floodlight.io.replay import monotonic_ms
@@ -54,9 +55,7 @@ class DesktopTTS:
     def speak(self, text: str) -> subprocess.Popen[bytes]:
         settings = self._settings
         argv = [
-            sys.executable,
-            "-m",
-            "floodlight.io.tts_child",
+            *worker_command("speech"),
             str(settings.rate_wpm),
             settings.engine,
             settings.piper_binary,

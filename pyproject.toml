@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [project]
@@ -32,10 +32,15 @@ cuda = ["onnxruntime-gpu>=1.19"]
 directml = ["onnxruntime-directml>=1.19; sys_platform == 'win32'"]
 
 [project.scripts]
-floodlight = "floodlight.cli:app"
+floodlight = "floodlight.entry:main"
 
 [dependency-groups]
 dev = ["nox", "ruff", "mypy", "types-pyyaml", "pytest", "pytest-timeout", "hypothesis", "coverage[toml]", "onnx"]
+packaging = [
+    "hatchling>=1.27,<2",
+    "pipx>=1.8,<2",
+    "pyinstaller>=6.16,<7",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["floodlight"]

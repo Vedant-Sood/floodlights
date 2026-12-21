@@ -257,3 +257,33 @@ license files govern their use.
 | [pywin32-ctypes 0.2.3](https://pypi.org/project/pywin32-ctypes/0.2.3/) | BSD-3-Clause | 29471 | `d162dc04946d704503b2edc4d55f3dba5c1d539ead017afa00142c38b9885755` |
 | [secretstorage 3.5.0](https://pypi.org/project/secretstorage/3.5.0/) | BSD-3-Clause | 19884 | `f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be` |
 | [zipp 4.1.2](https://pypi.org/project/zipp/4.1.2/) | MIT | 27864 | `cf474b90b07ea932637e17c6b9479de2b2882900b0d311bdaf4f5c000a15a97f` |
+| [altgraph 0.17.5](https://pypi.org/project/altgraph/0.17.5/) | MIT | 48428 | `c87b395dd12fabde9c99573a9749d67da8d29ef9de0125c7f536699b4a9bc9e7` |
+| [click 8.5.1](https://pypi.org/project/click/8.5.1/) | BSD-3-Clause | 399151 | `9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4` |
+| [hatchling 1.33.0](https://pypi.org/project/hatchling/1.33.0/) | MIT | 58079 | `4c422bd4d554fcff5de5b73e9596f85e41e9f97f7e553d8f7595ecb31a627bef` |
+| [macholib 1.16.4](https://pypi.org/project/macholib/1.16.4/) | MIT | 59427 | `f408c93ab2e995cd2c46e34fe328b130404be143469e41bc366c807448979362` |
+| [pefile 2024.8.26](https://pypi.org/project/pefile/2024.8.26/) | MIT | 76008 | `3ff6c5d8b43e8c37bb6e6dd5085658d658a7a0bdcd20b6a07b1fcfc1c4e9d632` |
+| [pipx 1.22.0](https://pypi.org/project/pipx/1.22.0/) | MIT | 509785 | `d0243932515d2424182cf5c679c6f814858bf3ebe77613c22c3ef8381e0f09f7` |
+| [pyinstaller 6.22.3](https://pypi.org/project/pyinstaller/6.22.3/) | GPL-2.0-or-later with bootloader exception | 4437180 | `05eb2f5615503e72939a7224d68b4aff572c6b0438ee4a17d0a4b481f399362d` |
+| [pyinstaller-hooks-contrib 2026.11](https://pypi.org/project/pyinstaller-hooks-contrib/2026.11/) | GPL-2.0-or-later (standard hooks), Apache-2.0 (runtime hooks) | 184537 | `f7e95f6fccc8a7120464fb3cd2bcaad8e89009665290cedb1e72231fc0314de8` |
+| [setuptools 84.2.1](https://pypi.org/project/setuptools/84.2.1/) | MIT | 1230289 | `3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc` |
+| [tomlkit 0.15.3](https://pypi.org/project/tomlkit/0.15.3/) | MIT | 204435 | `b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81` |
+| [trove-classifiers 2026.9.21.13](https://pypi.org/project/trove-classifiers/2026.9.21.13/) | Apache-2.0 | 17085 | `0a9ebc8d4e2f3e8a22848c5258033035bec17a3012ac3fea16dbaa764489eb71` |
+| [userpath 1.9.2](https://pypi.org/project/userpath/1.9.2/) | MIT | 11140 | `6c52288dab069257cc831846d15d48133522455d4677ee69a9781f11dbefd815` |
+
+## Packaging and platform notes
+
+The source is MIT-licensed. The optional packaging group includes
+[PyInstaller](https://pyinstaller.org/en/stable/license.html) and its
+[hooks](https://github.com/pyinstaller/pyinstaller-hooks-contrib).
+The bootloader exception allows building an application under its
+own license. It does not change the terms of the bundled libraries.
+Check bundled Python, native runtimes, codecs, crypto, audio drivers
+and notices separately before public distribution. The Windows CI
+build is an unsigned engineering artifact. The pypiwin32 metadata
+shim's license remains unresolved in [B-003](docs/BLOCKERS.md).
+
+The CPU build uses onnxruntime. CUDA, DirectML and platform-specific
+core audio, keyring and speech backends have separate runtime requirements.
+Linux system services, eSpeak NG, PipeWire, PortAudio, Tesseract and optional
+Piper voices are outside the locked Python package set. See
+[the model inventory](MODELS.md) for the separately provisioned weights.

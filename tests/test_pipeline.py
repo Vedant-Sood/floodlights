@@ -66,6 +66,8 @@ def test_bounded_pipeline_restart_with_explicit_test_adapters():
         )
         asyncio.run(pipeline.run(0.25))
         assert hazard_processed.is_set()
+        assert output.events[0].dedupe_key == "first-run"
+        assert "Keep using your primary mobility aid." in output.events[0].text
         assert any(event.text == "Stop. Obstacle." for event in output.events)
         assert pipeline.timings.summary()["counts"]["vision_inference_ms"] == 1
 

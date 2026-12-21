@@ -1,13 +1,13 @@
 """Bounded, explicitly requested image descriptions outside the hazard workers."""
 
 import subprocess
-import sys
 from contextlib import suppress
 from threading import Event, Thread
 
 import cv2
 
 from floodlight.core.types import Announcement, Frame, Severity
+from floodlight.entry import worker_command
 from floodlight.io.buffer import LatestBuffer
 from floodlight.io.replay import monotonic_ms
 from floodlight.models.adapters.vlm import OBJECTS, prepare
@@ -81,7 +81,7 @@ class Snapshot:
         if self._cancel.is_set() or self.suspended:
             return UNAVAILABLE
         with subprocess.Popen(
-            [sys.executable, "-m", "floodlight.models.adapters.vlm"],
+            worker_command("snapshot"),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
