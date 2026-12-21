@@ -18,7 +18,7 @@ _SHUTDOWN_GRACE_SECONDS = 20
 
 def _stop_tree(process: subprocess.Popen[bytes]) -> None:
     """Stop and reap the worker; on Windows ask the OS to stop its descendants too."""
-    if os.name == "nt":
+    if sys.platform == "win32":
         with suppress(OSError, subprocess.SubprocessError):
             subprocess.run(
                 ["taskkill", "/PID", str(process.pid), "/T", "/F"],
@@ -47,11 +47,11 @@ def run_supervised(
     with tempfile.TemporaryDirectory(prefix="floodlight-exercise-") as directory:
         staged = Path(directory) / "current.json"
         command = [*worker_command("exercise"), str(seconds), str(int(repeats)), str(staged)]
-        options: dict[str, Any] = (
-            {"start_new_session": True}
-            if os.name != "nt"
-            else {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}  # type: ignore[attr-defined]
-        )
+        options: dict[str, Any]
+        if sys.platform == "win32":
+            options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+        else:
+            options = {"start_new_session": True}
         process = subprocess.Popen(command, stdin=subprocess.PIPE, **options)
         problem: str | None = None
         try:
@@ -66,7 +66,7 @@ def run_supervised(
             raise
         if process.returncode and problem is None:
             problem = "worker_exit"
-            if os.name != "nt":
+            if sys.platform != "win32":
                 # A failed leader may have left speech or setup children in its group.
                 with suppress(ProcessLookupError):
                     os.killpg(process.pid, signal.SIGKILL)
