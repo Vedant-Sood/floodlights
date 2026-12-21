@@ -502,6 +502,15 @@ def _exercise(
     configure_logging()
     outcome = exercise(settings, max_seconds, emit=typer.echo, repeats=repeats, report=report)
     typer.echo(f"Generated replay finished in {outcome['duration_ms']} ms.")
+    runs = outcome.get("runs", [])
+    if isinstance(runs, list) and runs:
+        last = runs[-1]
+        latency = last["milliseconds"].get("vision_inference_ms", {}).get("p95")
+        typer.echo(
+            f"Accepted vision results per second {last['accepted_vision_fps']}. "
+            f"Vision inference p95 in ms {latency if latency is not None else 'unavailable'}. "
+            "Acoustic delivery unverified."
+        )
     if report is not None:
         typer.echo(f"Saved measurements to {report}.")
 
@@ -512,6 +521,68 @@ def demo(
 ) -> None:
     """Play an offline generated scenario through the actual ONNX hazard pipeline."""
     _exercise(config, max_seconds)
+
+
+@app.command("eval")
+def evaluate_events(
+    dataset: Annotated[Path | None, typer.Argument(exists=True, file_okay=False)] = None,
+    generated: Annotated[
+        bool, typer.Option("--generated", help="Use temporary generated development inputs.")
+    ] = False,
+    config: Path | None = None,
+    max_seconds: Annotated[float, typer.Option(min=1, max=3600)] = 60,
+    report: Path | None = None,
+) -> None:
+    """Score offline hazard dispatches for a dataset or --generated inputs."""
+    import tempfile
+
+    from floodlight.replay_eval import EvaluationError, evaluate
+
+    if (dataset is None) != generated:
+        raise typer.BadParameter("Select exactly one dataset directory or --generated.")
+    protect_offline_process()
+    settings = _settings(config)
+    typer.echo(message("evaluation_inactive"))
+    destination = report or Path("reports/eval.json" if generated else "reports/local-eval.json")
+    try:
+        if dataset is None:
+            from floodlight.demo import generate_scenarios
+
+            with tempfile.TemporaryDirectory(prefix="floodlight-eval-") as tmp:
+                generate_scenarios(Path(tmp))
+                result = evaluate(settings, Path(tmp), destination, max_seconds, generated=True)
+        else:
+            result = evaluate(settings, dataset, destination, max_seconds, generated=False)
+    except EvaluationError as error:
+        typer.echo(f"Evaluation incomplete. {error} No scores published.", err=True)
+        raise typer.Exit(1) from error
+    except FileNotFoundError as error:
+        typer.echo(
+            "Missing models or inputs. Check the dataset and run floodlight models verify.",
+            err=True,
+        )
+        raise typer.Exit(1) from error
+    except (ValueError, OSError, RuntimeError) as error:
+        typer.echo(
+            "Evaluation incomplete. Check labels, video, 16 kHz WAV, report path "
+            "and --max-seconds. No scores published.",
+            err=True,
+        )
+        raise typer.Exit(1) from error
+    scores = result["scores"]
+    typer.echo(
+        f"{result['scenarios']} scenarios, {result['degraded_scenarios']} degraded. "
+        f"Matched {scores['matched']} of {scores['events']} labelled events. "
+        f"Late matches {scores['late']}. Duplicates {scores['duplicates']}."
+    )
+    if scores["critical_events"]:
+        typer.echo(
+            f"Critical events {scores['critical_events']}. "
+            f"Missed {scores['missed_critical']}. Late {scores['late_critical']}."
+        )
+    else:
+        typer.echo("No critical labels. Critical recall was not evaluated.")
+    typer.echo(f"Saved dispatch measurements to {destination}.")
 
 
 @app.command()

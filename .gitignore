@@ -8,3 +8,8 @@ __pycache__/
 .coverage*
 *.egg-info/
 dist/
+
+# Keep local recordings, model candidates and measurements private.
+data/eval/
+reports/local-*.json
+*.onnx

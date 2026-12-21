@@ -74,4 +74,6 @@ class Phraser:
             hazard.t_ms + (1500 if critical else 3000),
             hazard.t_ms,
             hazard.distance_m,
+            hazard_kind=hazard.kind,
+            metric_distance=hazard.metric_distance,
         )

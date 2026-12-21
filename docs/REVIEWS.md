@@ -249,3 +249,8 @@ Audio output was unavailable. The [Windows SAPI probe](https://github.com/Vedant
 matched all 13 synthetic commands including three snapshot requests.
 This measures generated speech recognition only. See MODEL_SELECTION.md
 for raw model mistakes. Branch-only provisioning was removed.
+
+On the Linux desktop workspace the expanded Flite test matched 12 of 13
+for slt and 8 of 13 for awb. “Check snapshot” worked with both.
+“Look closer” and “analyze snapshot” were unrecognized for awb. Keyboard
+control remains available. No microphone or speaker was used.

@@ -1,10 +1,11 @@
 # Current handoff
 
-Phase 2.3 follows main 8fef822. Generated replay and speech checks at
-3e16a13 and earlier are in REVIEWS.md. Local Linux passed 139 tests.
-Rerun `uv run --locked nox -s check` for the final dispatch guard.
-Next implement M12 evaluation and performance, then M13 documentation
-and packaging. Keep physical, mobile and licensed distribution gates open.
+M12 is active after 5a31935. The guarded snapshot change passed four
+branch CI jobs and 139 local Linux tests. Work on phase-3.1/performance.
+Added offline dispatch scoring, generated inputs and dynamic conversion.
+`uv run --offline --locked python examples/check_replay.py` matched the
+chair and reported degraded sensing. Next run the commands in EVALUATION.md
+at a clean revision and record reports. Keep physical gates open.
 
 ## Earlier Wave 2 handoff
 

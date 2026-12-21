@@ -127,6 +127,7 @@ def model_processors(
     clock: Clock = monotonic_ms,
     *,
     assistant: Assistant | None = None,
+    on_session: Callable[[str, str, int], None] | None = None,
 ) -> Processors:
     """Build lazy per-thread constructors for verified local ONNX artifacts."""
     manifest = registry()
@@ -136,7 +137,11 @@ def model_processors(
         model_path = spec.path(cache)
         if not verified(model_path, spec):
             raise FileNotFoundError(f"Run floodlight models pull --id {model}.")
-        return open_session(model_path, settings.runtime.providers, threads)
+        start = clock()
+        loaded = open_session(model_path, settings.runtime.providers, threads)
+        if on_session:
+            on_session(model, loaded.get_providers()[0], clock() - start)
+        return loaded
 
     def labels(name: str) -> dict[int, str]:
         return dict(yaml.safe_load((MODEL_DIR / name).read_text(encoding="utf-8")))
@@ -338,6 +343,7 @@ class DesktopPipeline:
                 self.timings.count("nonmonotonic_frames")
                 continue
             last_stamp = frame.t_ms
+            self.timings.count("captured_frames")
             thumbnail = cv2.resize(frame.image, (48, 27), interpolation=cv2.INTER_AREA)
             if last_image is None or not np.array_equal(thumbnail, last_image):
                 last_changed_ms = frame.t_ms
@@ -355,6 +361,8 @@ class DesktopPipeline:
                 if self._vision.inbox.put((self._clock(), frame)):
                     self.timings.count("vision_queue_overflow")
                 last_vision_ms = frame.t_ms
+            else:
+                self.timings.count("throttled_frames")
             if (
                 self._processors.depth is not None
                 and throttle < 3
@@ -368,6 +376,7 @@ class DesktopPipeline:
         for window in self._capture_audio(self._stop, replay):
             if self._stop.is_set():
                 return
+            self.timings.count("captured_audio_windows")
             if self._assistant and self._assistant.listening:
                 self._assistant.audio.put(window)
             silent = loudness_db(window.pcm16k) < -85
@@ -570,6 +579,7 @@ class DesktopPipeline:
                 if not self._freshness[modality].accept(stamps.capture_ms, t_ms):
                     self.timings.count(f"{modality}_stale_or_reordered")
                     continue
+                self.timings.count(f"{modality}_accepted")
                 if modality == "audio":
                     recent_audio.extend(hazards)
                 for hazard in hazards:
@@ -794,6 +804,7 @@ class DesktopPipeline:
                 if job.thread is not None:
                     job.thread.join(timeout=max(0, deadline - time.monotonic()))
                     if job.thread.is_alive():
+                        self.timings.count("shutdown_stalls")
                         logging.getLogger("floodlight.workers").warning(
                             "%s did not stop before the shutdown deadline.", job.name
                         )

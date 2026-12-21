@@ -24,3 +24,6 @@
 
 - D-020. Keep the default detector on Nano. Compare Tiny separately with the same labels. Generated fixtures cannot rank field accuracy.
 - D-021. Use an aligned vision encoder and language decoder only on request. A short-lived ONNX process trades repeated startup cost for cancellation and memory release. Restrict output to one permitted noun with uncertainty. Keep hazard decisions independent.
+
+- D-022. Record structured kind, capture stamp and metric validity at hazard dispatch. Keep the silent evaluation recorder separate from physical playback. Count late and duplicate alerts separately, and exclude degraded negatives from the usable background rate.
+- D-023. Evaluate dynamic 8-bit exports outside the deployment cache. Both conversions missed the two generated chairs in the development probe. The default FP32 detector saw both. Keep the current detector and sound model pending independent labels and target hardware timings.

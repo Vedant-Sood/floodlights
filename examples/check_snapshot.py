@@ -6,7 +6,8 @@ import time
 from pathlib import Path
 
 import cv2
-from check_chair import chair
+
+from floodlight.demo import chair
 
 
 def main():

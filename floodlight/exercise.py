@@ -9,11 +9,14 @@ import platform
 import subprocess
 import tempfile
 import threading
+import time
 import tracemalloc
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import onnxruntime
+import psutil
 
 from floodlight.app import DesktopPipeline, Inputs, model_processors
 from floodlight.config import Settings
@@ -24,19 +27,97 @@ from floodlight.models.registry import model_cache, registry
 
 
 def _resources() -> dict[str, int]:
-    result = {"threads": threading.active_count()}
-    proc = Path("/proc/self")
-    if proc.is_dir():
-        try:
-            result["open_file_descriptors"] = sum(1 for _ in (proc / "fd").iterdir())
-            for line in (proc / "status").read_text(encoding="utf-8").splitlines():
-                if line.startswith("VmRSS:"):
-                    result["resident_bytes"] = int(line.split()[1]) * 1024
-                elif line.startswith("VmHWM:"):
+    """Current process resources. Excludes any separate speech processes."""
+    proc = psutil.Process()
+    result = {"python_threads": threading.active_count(), "threads": proc.num_threads()}
+    try:
+        memory = proc.memory_info()
+        result["resident_bytes"] = memory.rss
+        if hasattr(memory, "peak_wset"):
+            result["peak_resident_bytes"] = memory.peak_wset
+        if hasattr(proc, "num_handles"):
+            result["open_handles"] = proc.num_handles()
+        if hasattr(proc, "num_fds"):
+            result["open_file_descriptors"] = proc.num_fds()
+        status = Path("/proc/self/status")
+        if status.is_file():
+            for line in status.read_text(encoding="utf-8").splitlines():
+                if line.startswith("VmHWM:"):
                     result["peak_resident_bytes"] = int(line.split()[1]) * 1024
-        except OSError:
-            logging.getLogger("floodlight.resources").debug("Process metrics unavailable.")
+    except (OSError, psutil.Error):
+        logging.getLogger("floodlight.resources").debug("Process metrics unavailable.")
     return result
+
+
+def write_report(path: Path, report: dict[str, Any]) -> None:
+    """Atomically write a private JSON report after successful evaluation."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        dir=path.parent, mode="w", encoding="utf-8", delete=False
+    ) as stream:
+        temp = Path(stream.name)
+        try:
+            json.dump(report, stream, indent=2, allow_nan=False)
+            stream.write("\n")
+            stream.close()
+            temp.replace(path)
+        finally:
+            stream.close()
+            temp.unlink(missing_ok=True)
+
+
+class RunInfo:
+    """Collect run identity and actual provider initialization for replay reports."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self._sessions: dict[str, dict[str, Any]] = {}
+        self._lock = threading.Lock()
+        self._started = monotonic_ms()
+        self._cpu = time.process_time()
+        self._before = _resources()
+        self._git = _git_state()
+
+    def loaded(self, name: str, provider: str, elapsed_ms: int) -> None:
+        """Record a worker's active primary provider and session load time."""
+        with self._lock:
+            row = self._sessions.setdefault(name, {"providers": [], "load_ms": []})
+            row["providers"].append(provider)
+            row["load_ms"].append(elapsed_ms)
+
+    def metadata(self) -> dict[str, Any]:
+        elapsed = max(1, monotonic_ms() - self._started)
+        cpu_ms = round((time.process_time() - self._cpu) * 1000)
+        manifest = registry()
+        precision = {"detector": "FP32", "audio": "FP32", "depth": "dynamic UINT8"}
+        with self._lock:
+            models = {
+                name: {
+                    "sha256": manifest[name].sha256,
+                    "file_bytes": manifest[name].size_bytes,
+                    "precision": precision[name],
+                    **session,
+                }
+                for name, session in sorted(self._sessions.items())
+            }
+        return {
+            "os": platform.platform(),
+            "machine": platform.machine(),
+            "python": platform.python_version(),
+            "logical_cpus_reported": os.cpu_count(),
+            "git": self._git,
+            "config_sha256": hashlib.sha256(self.settings.model_dump_json().encode()).hexdigest(),
+            "available_providers": onnxruntime.get_available_providers(),
+            "requested_providers": self.settings.runtime.providers,
+            "onnxruntime": onnxruntime.__version__,
+            "models": models,
+            "model_sha256": {name: details["sha256"] for name, details in models.items()},
+            "resources_before": self._before,
+            "resources_after": _resources(),
+            "process_cpu_ms": cpu_ms,
+            "process_cpu_percent": round(cpu_ms * 100 / elapsed, 2),
+            "acoustic_output_verified": False,
+        }
 
 
 def _sha256(path: Path) -> str:
@@ -45,12 +126,23 @@ def _sha256(path: Path) -> str:
 
 
 def _git_state() -> dict[str, str | bool | None]:
+    project = Path(__file__).resolve().parent.parent
+    if not (project / ".git").exists():
+        return {"revision": None, "working_tree_dirty": None}
     try:
         revision = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL, timeout=2
+            ["git", "rev-parse", "HEAD"],
+            cwd=project,
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
         ).strip()
         changes = subprocess.check_output(
-            ["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL, timeout=2
+            ["git", "status", "--porcelain"],
+            cwd=project,
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
         )
         return {"revision": revision, "working_tree_dirty": bool(changes)}
     except (OSError, subprocess.SubprocessError):
@@ -68,16 +160,20 @@ def exercise(
     """Replay generated inputs through the production pipeline and selected speech backend."""
     cache = model_cache()
     started = monotonic_ms()
-    before = _resources()
+    info = RunInfo(settings)
     runs = []
     profiling = repeats and not tracemalloc.is_tracing()
     if profiling:
         tracemalloc.start()
     try:
         with tempfile.TemporaryDirectory(prefix="floodlight-demo-") as directory:
-            video, audio = generate(Path(directory), min(6, seconds))
+            media_s = min(6, seconds) if repeats else seconds
+            video, audio = generate(Path(directory), media_s)
             dataset = {
-                "version": "synthetic-offline-replay-v1",
+                "version": "synthetic-offline-replay-v2",
+                "dimensions": [640, 360],
+                "fps": 15,
+                "media_seconds": media_s,
                 "video_sha256": _sha256(video),
                 "audio_sha256": _sha256(audio),
                 "labelled_field_events": 0,
@@ -91,39 +187,46 @@ def exercise(
                 pipeline = DesktopPipeline(
                     settings,
                     Inputs(video, audio),
-                    model_processors(settings, cache),
+                    model_processors(settings, cache, on_session=info.loaded),
                     output,
                     monotonic_ms,
                     demonstration=True,
                 )
+                run_start = monotonic_ms()
                 asyncio.run(pipeline.run(remaining))
-                runs.append(pipeline.timings.summary())
+                run_ms = monotonic_ms() - run_start
+                summary = pipeline.timings.summary()
+                counts = summary["counts"]
+                assert isinstance(counts, dict)
+                replay_ms = max(1, min(run_ms, round(media_s * 1000)))
+                captured = counts.get("captured_frames", 0)
+                accepted = counts.get("vision_accepted", 0)
+                summary.update(
+                    {
+                        "run_ms": run_ms,
+                        "active_replay_ms": replay_ms,
+                        "accepted_vision_fps": round(accepted * 1000 / replay_ms, 2),
+                        "frames_without_accepted_vision_result": max(0, captured - accepted),
+                        "output_unavailable": output.unavailable,
+                        "resources_after": _resources(),
+                    }
+                )
+                runs.append(summary)
                 if not repeats:
                     break
         outcome: dict[str, object] = {
             "tier": "B: real models, generated inputs",
             "duration_ms": monotonic_ms() - started,
-            "os": platform.platform(),
-            "python": platform.python_version(),
-            "logical_cpus_reported": os.cpu_count(),
-            "git": _git_state(),
-            "config_sha256": hashlib.sha256(settings.model_dump_json().encode()).hexdigest(),
+            **info.metadata(),
             "dataset": dataset,
-            "available_providers": onnxruntime.get_available_providers(),
-            "requested_providers": settings.runtime.providers,
-            "onnxruntime": onnxruntime.__version__,
-            "model_sha256": {name: spec.sha256 for name, spec in registry().items()},
-            "resources_before": before,
-            "resources_after": _resources(),
+            "scope": "Generated 640x360 replay. Parent process only, no interactive features.",
             "runs": runs,
-            "acoustic_output_verified": False,
         }
         if profiling:
             current, peak = tracemalloc.get_traced_memory()
             outcome["python_heap_bytes"] = {"current": current, "peak": peak}
         if report is not None:
-            report.parent.mkdir(parents=True, exist_ok=True)
-            report.write_text(json.dumps(outcome, indent=2) + "\n", encoding="utf-8")
+            write_report(report, outcome)
         return outcome
     finally:
         if profiling:

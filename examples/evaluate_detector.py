@@ -13,11 +13,11 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 import yaml
-from check_chair import chair
 
 from floodlight.config import Scores
 from floodlight.core.hazards.vision import VEHICLES
 from floodlight.core.types import Frame
+from floodlight.demo import chair
 from floodlight.evaluation import score_frame
 from floodlight.io.offline import protect_offline_process
 from floodlight.models.adapters.detector import YoloX

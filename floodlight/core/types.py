@@ -94,6 +94,8 @@ class Announcement:
     capture_ms: int | None = None
     distance_m: float | None = None
     displayed: bool = False
+    hazard_kind: HazardKind | None = None
+    metric_distance: bool = False
 
 
 @dataclass(frozen=True, slots=True)

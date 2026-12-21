@@ -106,3 +106,15 @@ The cross-platform, acoustic, and field verification tasks above remain open.
   `uv run --locked nox -s check` passed 139 tests with Tesseract.
   Generated CLI and voice results are in REVIEWS.md. Verify the final
   dispatch guard before advancing to M12. Hardware gates remain open.
+
+## Wave 3 — M12 performance and M13 packaging
+
+- [x] Resume from 5a31935 after four branch CI jobs and the local Linux check (139 tests). Preserve opt-in snapshots.
+- [x] M12. Validate labelled scenarios, count dispatches one-to-one and test timing and uncertainty.
+- [ ] M12. Exercise offline production replay on generated inputs with the real ONNX files and save reports.
+- [ ] M12. Characterize dynamic 8-bit candidates and document target gaps without replacing the live weights.
+- [ ] M12. Review the production boundary, rerun checks and integrate after branch CI.
+- [ ] M13. Check wheel data, isolated command installation and the frozen subprocess entry points.
+- [ ] M13. Build and smoke-test a Windows one-file artifact in CI with no models or user data bundled.
+- [ ] M13. Update accessible usage, safety, architecture, provenance and mobile guidance.
+- [ ] M13. Verify end-to-end launch, regression, coverage and outstanding human gates.

@@ -26,3 +26,10 @@ receiver or consented biometric evaluation was used. See HUMAN_TODO.md.
 - B-004 [open] Detector recalibration. Thresholds, alert frequency and tracking
   were tuned while incorrect preprocessing suppressed real detections. Evaluate
   false alerts and recall on labeled real footage before any field use.
+
+- B-005 [open] Optional snapshots under contention. The four-job CI matrix
+  passed. The generated interactive probe completed on the hosted Ubuntu
+  runner but lost its reply during overload in a two-CPU cloud workspace.
+  Retesting with one vision thread also reported overload. Maintain expiry
+  and suspension. Use the ordinary detector summary on constrained hosts.
+  Measure under simultaneous vision, depth and sound load on target devices.

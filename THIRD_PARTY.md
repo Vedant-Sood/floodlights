@@ -51,6 +51,7 @@ license files govern their use.
 | [platformdirs 4.16.0](https://pypi.org/project/platformdirs/4.16.0/) | MIT | 90767 | `95b650a05a7ff99a7b1dc618e19ae3fd4711431d0bd42fef3ece7d4014b6a2ef` |
 | [pluggy 1.7.0](https://pypi.org/project/pluggy/1.7.0/) | MIT License | 123304 | `d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8` |
 | [protobuf 7.37.0](https://pypi.org/project/protobuf/7.37.0/) | BSD-3-Clause | 542334 | `0d80590cc4d9a7b0ef96537fe9e4dcb5abc9219eea11c8f1db59156940a8ea68` |
+| [psutil 7.2.2](https://pypi.org/project/psutil/7.2.2/) | BSD-3-Clause | 493740 | `0746f5f8d406af344fd547f1c8daa5f5c33dbc293bb8d6a16d80b4bb88f59372` |
 | [pycparser 3.12](https://pypi.org/project/pycparser/3.12/) | BSD-3-Clause | 158785 | `f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6` |
 | [pydantic 2.14.4](https://pypi.org/project/pydantic/2.14.4/) | MIT | 927354 | `7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba` |
 | [pydantic-core 2.50.5](https://pypi.org/project/pydantic-core/2.50.5/) | MIT | 523285 | `1e740886083ff95530d694e6a3f09ed914bcf92a496d16acd307c6c3484fc36d` |

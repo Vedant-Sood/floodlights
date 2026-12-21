@@ -9,8 +9,8 @@ from time import perf_counter_ns
 import cv2
 import numpy as np
 import onnxruntime as ort
-from check_chair import chair
 
+from floodlight.demo import chair
 from floodlight.io.offline import protect_offline_process
 from floodlight.models.adapters.vlm import _generate, model_files, noun, prepare
 
