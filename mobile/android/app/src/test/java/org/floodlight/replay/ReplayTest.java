@@ -11,7 +11,8 @@ public class ReplayTest {
     @Test public void matchesDesktopGolden() throws Exception {
         File assets = new File(System.getProperty("fixtureDir"));
         try (FileReader input = new FileReader(new File(assets, "replay.csv"))) {
-            assertEquals(Files.readString(new File(assets, "expected.csv").toPath(), StandardCharsets.UTF_8), Replay.run(input));
+            String expected = new String(Files.readAllBytes(new File(assets, "expected.csv").toPath()), StandardCharsets.UTF_8);
+            assertEquals(expected, Replay.run(input));
         }
     }
 }
