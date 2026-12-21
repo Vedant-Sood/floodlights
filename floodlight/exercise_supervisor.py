@@ -103,7 +103,7 @@ def worker_main(args: list[str]) -> None:
         seconds = float(args[0])
         if not 0 < seconds <= 3600:
             raise ValueError("Invalid duration")
-        settings = Settings.model_validate_json(sys.stdin.read())
+        settings = Settings.model_validate_json(sys.stdin.buffer.read())
         from floodlight.io.offline import protect_offline_process
 
         protect_offline_process()

@@ -1,13 +1,14 @@
 """A child crash or timeout must not make an old report look current and healthy."""
 
+import io
 import json
 import sys
 import time
 
 import pytest
 
-from floodlight.config import Settings
-from floodlight.exercise_supervisor import run_supervised
+from floodlight.config import Audio, Settings
+from floodlight.exercise_supervisor import run_supervised, worker_main
 
 
 def _command(monkeypatch, script):
@@ -73,3 +74,17 @@ def test_child_failure_without_report_preserves_old_result(tmp_path, monkeypatch
     with pytest.raises(RuntimeError, match="did not produce a current report"):
         run_supervised(Settings(), 1, repeats=False, report=report)
     assert report.read_text(encoding="utf-8") == '{"old": true}'
+
+
+def test_worker_decodes_settings_as_utf8_independent_of_stdin_locale(tmp_path, monkeypatch):
+    settings = Settings(audio=Audio(input="micrófono 東京"))
+    stream = io.TextIOWrapper(io.BytesIO(settings.model_dump_json().encode()), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdin", stream)
+    monkeypatch.setattr("floodlight.io.offline.protect_offline_process", lambda: None)
+    monkeypatch.setattr("floodlight.logging_setup.configure_logging", lambda: None)
+    received = []
+    monkeypatch.setattr(
+        "floodlight.exercise.exercise", lambda value, *args, **kwargs: received.append(value)
+    )
+    worker_main(["1", "1", str(tmp_path / "report.json")])
+    assert received[0].audio.input == "micrófono 東京"
