@@ -4,6 +4,7 @@ android {
     namespace 'org.floodlight.replay'
     compileSdk 35
     useLibrary "android.test.runner"
+    useLibrary "android.test.base"
     defaultConfig {
         applicationId 'org.floodlight.replay'
         minSdk 23
