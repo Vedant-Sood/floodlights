@@ -1,0 +1,116 @@
+{
+  "tier": "B",
+  "input": "generated development v1",
+  "threads": 1,
+  "method": "dynamic weight conversion, no calibration",
+  "scope": "Adapter calls only. No live substitution or field evaluation.",
+  "git": {
+    "revision": "877630b502d82d796a4e4d8c306f63d431b8a801ed95da7b491d8c1d5c1f04c6",
+    "working_tree_dirty": false
+  },
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "runtime": "1.32.0",
+  "python": "3.12.14",
+  "onnx": "1.23.2",
+  "models": {
+    "detector": {
+      "inputs_sha256": "44cb4423a6493735f9b9e1333076d9965ab429aa0971a5d2f48519eb73356dc0",
+      "variants": {
+        "FP32": {
+          "sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+          "bytes": 3659407,
+          "load_ms": 113.17,
+          "provider": "CPUExecutionProvider",
+          "timed_calls": 15,
+          "adapter_ms": {
+            "p50": 59.98,
+            "p95": 162.53,
+            "p99": 162.53,
+            "max": 162.53
+          },
+          "chair_hits_on_two_drawings": 2
+        },
+        "QInt8": {
+          "sha256": "0aedad1f93d3ddb5b06ec6523ea428778c2f13d37e431388fbc65f13dc20ad21",
+          "bytes": 1051883,
+          "load_ms": 217.44,
+          "provider": "CPUExecutionProvider",
+          "timed_calls": 15,
+          "adapter_ms": {
+            "p50": 199.03,
+            "p95": 357.97,
+            "p99": 357.97,
+            "max": 357.97
+          },
+          "chair_hits_on_two_drawings": 0,
+          "integer_ops": 113,
+          "max_abs_score_delta": 0.86859
+        },
+        "QUInt8": {
+          "sha256": "fe777de709177ed8272f589062e0a57bf7eb8335485e23440d89165374ac80b3",
+          "bytes": 1051953,
+          "load_ms": 363.1,
+          "provider": "CPUExecutionProvider",
+          "timed_calls": 15,
+          "adapter_ms": {
+            "p50": 67.72,
+            "p95": 514.61,
+            "p99": 514.61,
+            "max": 514.61
+          },
+          "chair_hits_on_two_drawings": 0,
+          "integer_ops": 113,
+          "max_abs_score_delta": 0.86859
+        }
+      }
+    },
+    "audio": {
+      "inputs_sha256": "24d1230efa37cc56d2d9cd2a2df140ce88a23d45991c6ecc6cb9df08f0eefc66",
+      "variants": {
+        "FP32": {
+          "sha256": "1510041dce24a2e9e84ec546807ac408ae496da6d1ed41bc3ccba649623f8e19",
+          "bytes": 16093603,
+          "load_ms": 184.33,
+          "provider": "CPUExecutionProvider",
+          "timed_calls": 15,
+          "adapter_ms": {
+            "p50": 4.67,
+            "p95": 7.79,
+            "p99": 7.79,
+            "max": 7.79
+          }
+        },
+        "QInt8": {
+          "sha256": "b2af2de39c1a9436218e00d6ad584e626f4992c6327a07f084477feee77b05c7",
+          "bytes": 4981476,
+          "load_ms": 85.26,
+          "provider": "CPUExecutionProvider",
+          "timed_calls": 15,
+          "adapter_ms": {
+            "p50": 35.12,
+            "p95": 66.27,
+            "p99": 66.27,
+            "max": 66.27
+          },
+          "integer_ops": 29,
+          "max_abs_score_delta": 0.000377
+        },
+        "QUInt8": {
+          "sha256": "dfd1982cc29ca31248493185f070b096aa3e913e2f1b2fd3bbd99758b7c399d0",
+          "bytes": 4981490,
+          "load_ms": 105.79,
+          "provider": "CPUExecutionProvider",
+          "timed_calls": 15,
+          "adapter_ms": {
+            "p50": 20.07,
+            "p95": 130.85,
+            "p99": 130.85,
+            "max": 130.85
+          },
+          "integer_ops": 29,
+          "max_abs_score_delta": 0.000167
+        }
+      }
+    }
+  }
+}

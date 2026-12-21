@@ -111,10 +111,12 @@ The cross-platform, acoustic, and field verification tasks above remain open.
 
 - [x] Resume from 5a31935 after four branch CI jobs and the local Linux check (139 tests). Preserve opt-in snapshots.
 - [x] M12. Validate labelled scenarios, count dispatches one-to-one and test timing and uncertainty.
-- [ ] M12. Exercise offline production replay on generated inputs with the real ONNX files and save reports.
-- [ ] M12. Characterize dynamic 8-bit candidates and document target gaps without replacing the live weights.
+- [x] M12. Exercise offline production replay on generated inputs with the real ONNX files and save reports.
+- [x] M12. Characterize dynamic 8-bit candidates and document target gaps without replacing the live weights.
 - [ ] M12. Review the production boundary, rerun checks and integrate after branch CI.
 - [ ] M13. Check wheel data, isolated command installation and the frozen subprocess entry points.
 - [ ] M13. Build and smoke-test a Windows one-file artifact in CI with no models or user data bundled.
 - [ ] M13. Update accessible usage, safety, architecture, provenance and mobile guidance.
 - [ ] M13. Verify end-to-end launch, regression, coverage and outstanding human gates.
+
+- M12 code 877630b passed Linux local checks (161 tests), 95% core and 77% overall line coverage. Windows and Ubuntu CI each ran the generated integration on Python 3.12. Reported throughput and remaining gaps are in PERFORMANCE.md. Next verify the evidence commit and start M13.

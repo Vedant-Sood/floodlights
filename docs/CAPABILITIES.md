@@ -110,3 +110,20 @@ Tier C NOT EVALUATED. Physical performance and accessibility remain open.
 The user reported working microphone capture after the Linux follow-up.
 The selected source and recovery from device loss were not independently
 verified. This report does not establish acoustic delivery or accuracy.
+
+### M12 performance and evaluation
+
+- VERIFIED_SYNTHETIC. Label validation and one-to-one software dispatch
+  scoring in event_eval.py, replay_eval.py, app.py and core/phrasing.py.
+  Tier A tests/test_event_eval.py covers overlap, severity, late delivery,
+  unknown geometry, invalid data and degraded negatives. Tier B
+  examples/check_replay.py exercises YOLOX Nano FP32, Depth Anything V2
+  UINT8 and YAMNet FP32 on ORT CPU with generated inputs on Linux and Windows.
+- VERIFIED_SYNTHETIC. exercise.py, demo.py and examples/quantize_models.py.
+  Real CPU inference and provisional conversion measurements on generated
+  images, noise, tone and silence. See [performance](PERFORMANCE.md).
+  No candidate is deployed. Static calibration is BLOCKED by missing
+  representative, authorized calibration data.
+- IN_PROGRESS. Reference performance targets, all-feature peak memory and
+  warning lead times. Tier C NOT EVALUATED. Physical alerts, labelled field
+  accuracy and mobile performance remain unverified.

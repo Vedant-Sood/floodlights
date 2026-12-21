@@ -1,11 +1,10 @@
 # Current handoff
 
-M12 is active after 5a31935. The guarded snapshot change passed four
-branch CI jobs and 139 local Linux tests. Work on phase-3.1/performance.
-Added offline dispatch scoring, generated inputs and dynamic conversion.
-`uv run --offline --locked python examples/check_replay.py` matched the
-chair and reported degraded sensing. Next run the commands in EVALUATION.md
-at a clean revision and record reports. Keep physical gates open.
+M12 at 877630b passed all four branch jobs and 161 Linux tests.
+Reports record generated workloads, missed performance goals and no
+acoustic verification. Review PERFORMANCE.md. Next verify branch CI,
+then start M13 on a separate branch with `uv run --locked nox -s check`.
+Preserve private recordings and locally generated model candidates outside Git.
 
 ## Earlier Wave 2 handoff
 

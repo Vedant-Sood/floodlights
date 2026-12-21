@@ -27,3 +27,5 @@
 
 - D-022. Record structured kind, capture stamp and metric validity at hazard dispatch. Keep the silent evaluation recorder separate from physical playback. Count late and duplicate alerts separately, and exclude degraded negatives from the usable background rate.
 - D-023. Evaluate dynamic 8-bit exports outside the deployment cache. Both conversions missed the two generated chairs in the development probe. The default FP32 detector saw both. Keep the current detector and sound model pending independent labels and target hardware timings.
+
+- D-024. Keep the existing age limits and CPU defaults. The 640 × 360 benchmark missed the 10 FPS target on this shared host. See PERFORMANCE.md for each open target and mitigation. Capture and inference do not establish audible delivery.

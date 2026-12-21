@@ -1,0 +1,306 @@
+{
+  "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "machine": "x86_64",
+  "python": "3.12.14",
+  "logical_cpus_reported": 3,
+  "git": {
+    "revision": "877630b502d82d796a4e4d8c306f63d431b8a801ed95da7b491d8c1d5c1f04c6",
+    "working_tree_dirty": false
+  },
+  "config_sha256": "4339be715241068b8b1b91c02b958da2a6eba060fe7ffcffd73a3a5bd2451dbc",
+  "available_providers": [
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "requested_providers": [
+    "CUDAExecutionProvider",
+    "DmlExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "onnxruntime": "1.32.0",
+  "models": {
+    "audio": {
+      "sha256": "1510041dce24a2e9e84ec546807ac408ae496da6d1ed41bc3ccba649623f8e19",
+      "file_bytes": 16093603,
+      "precision": "FP32",
+      "providers": [
+        "CPUExecutionProvider"
+      ],
+      "load_ms": [
+        6984
+      ]
+    },
+    "depth": {
+      "sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+      "file_bytes": 27258801,
+      "precision": "dynamic UINT8",
+      "providers": [
+        "CPUExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "load_ms": [
+        3158,
+        9054
+      ]
+    },
+    "detector": {
+      "sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+      "file_bytes": 3659407,
+      "precision": "FP32",
+      "providers": [
+        "CPUExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "load_ms": [
+        239,
+        274
+      ]
+    }
+  },
+  "model_sha256": {
+    "audio": "1510041dce24a2e9e84ec546807ac408ae496da6d1ed41bc3ccba649623f8e19",
+    "depth": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+    "detector": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d"
+  },
+  "resources_before": {
+    "python_threads": 1,
+    "threads": 7,
+    "resident_bytes": 122605568,
+    "open_file_descriptors": 7,
+    "peak_resident_bytes": 122605568
+  },
+  "resources_after": {
+    "python_threads": 1,
+    "threads": 7,
+    "resident_bytes": 291532800,
+    "open_file_descriptors": 7,
+    "peak_resident_bytes": 357261312
+  },
+  "process_cpu_ms": 28534,
+  "process_cpu_percent": 180.7,
+  "acoustic_output_verified": false,
+  "tier": "B",
+  "input": "generated development v1",
+  "dataset_sha256": "f92f512bc4394906b4992cc4702c2287167d05604021c57935a8bd74d2995cdb",
+  "duration_ms": 16136,
+  "scenarios": 2,
+  "degraded_scenarios": 2,
+  "measurement": "software dispatch, no playback or output contention",
+  "matching": "one-to-one, timely first, same kind, minimum severity, no pre-onset capture",
+  "grace_ms": 500,
+  "scores": {
+    "duration_ms": 10000,
+    "negative_usable_ms": 0,
+    "events": 1,
+    "matched": 1,
+    "late": 0,
+    "duplicates": 1,
+    "critical_events": 0,
+    "missed_critical": 0,
+    "late_critical": 0,
+    "timely_critical_recall": null,
+    "false_alerts_per_minute": 6.0,
+    "negative_false_alerts_per_minute": null,
+    "per_kind": {
+      "obstacle": {
+        "events": 1,
+        "alerts": 2,
+        "matched": 1,
+        "missed": 0,
+        "false_alerts": 1,
+        "precision": 0.5,
+        "recall": 1.0,
+        "timely_recall": 1.0,
+        "critical": 0,
+        "missed_critical": 0,
+        "late": 0,
+        "late_critical": 0,
+        "duplicates": 1,
+        "duplicates_per_event": 1.0,
+        "below_minimum": 0,
+        "onset_to_dispatch_ms": {
+          "samples": 1,
+          "p50": 922,
+          "p95": 922,
+          "p99": 922,
+          "max": 922
+        },
+        "lead_ms": null,
+        "bearing_samples": 1,
+        "distance_samples": 0,
+        "mean_absolute_bearing_error_deg": 1.5378719185964087,
+        "mean_absolute_distance_error_m": null
+      }
+    }
+  },
+  "runs": [
+    {
+      "scenario_sha256": "a69d7e4b2e4394b13a4a17f5177ed6c78dd4480e0687f52b34dea1be66ae9484",
+      "media_ms": 5000,
+      "labelled_events": 1,
+      "hazard_dispatches": 2,
+      "audio": false,
+      "degraded": true,
+      "no_fresh_results": [],
+      "warnings": [
+        "Depth model",
+        "Vision model"
+      ],
+      "timings": {
+        "milliseconds": {
+          "vision_queue_ms": {
+            "sample_count": 24,
+            "total_observations": 24,
+            "p50": 19,
+            "p95": 59,
+            "p99": 64,
+            "max": 64
+          },
+          "vision_inference_ms": {
+            "sample_count": 24,
+            "total_observations": 24,
+            "p50": 180,
+            "p95": 482,
+            "p99": 550,
+            "max": 550
+          },
+          "vision_result_age_ms": {
+            "sample_count": 24,
+            "total_observations": 24,
+            "p50": 205,
+            "p95": 536,
+            "p99": 605,
+            "max": 605
+          },
+          "fusion_ms": {
+            "sample_count": 22,
+            "total_observations": 22,
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0
+          },
+          "capture_to_alert_decision_ms": {
+            "sample_count": 22,
+            "total_observations": 22,
+            "p50": 206,
+            "p95": 439,
+            "p99": 559,
+            "max": 559
+          },
+          "capture_to_desktop_dispatch_ms": {
+            "sample_count": 2,
+            "total_observations": 2,
+            "p50": 255,
+            "p95": 413,
+            "p99": 413,
+            "max": 413
+          },
+          "depth_queue_ms": {
+            "sample_count": 4,
+            "total_observations": 4,
+            "p50": 173,
+            "p95": 379,
+            "p99": 379,
+            "max": 379
+          },
+          "depth_inference_ms": {
+            "sample_count": 4,
+            "total_observations": 4,
+            "p50": 472,
+            "p95": 1051,
+            "p99": 1051,
+            "max": 1051
+          },
+          "depth_result_age_ms": {
+            "sample_count": 4,
+            "total_observations": 4,
+            "p50": 748,
+            "p95": 1258,
+            "p99": 1258,
+            "max": 1258
+          }
+        },
+        "counts": {
+          "captured_frames": 75,
+          "vision_queue_overflow": 33,
+          "depth_queue_overflow": 17,
+          "vision_queue_ms": 24,
+          "vision_inference_ms": 24,
+          "vision_result_age_ms": 24,
+          "vision_accepted": 23,
+          "fusion_ms": 22,
+          "capture_to_alert_decision_ms": 22,
+          "capture_to_desktop_dispatch_ms": 2,
+          "depth_queue_ms": 4,
+          "depth_inference_ms": 4,
+          "depth_result_age_ms": 4,
+          "depth_accepted": 2,
+          "vision_stale_or_reordered": 1,
+          "depth_stale_or_reordered": 2
+        }
+      }
+    },
+    {
+      "scenario_sha256": "e9360bcda0ce44bde41b938fd74cde274ef01b309396fff2f5360e95ccac3f33",
+      "media_ms": 5000,
+      "labelled_events": 0,
+      "hazard_dispatches": 0,
+      "audio": true,
+      "degraded": true,
+      "no_fresh_results": [
+        "depth",
+        "audio"
+      ],
+      "warnings": [
+        "Audio model",
+        "Depth model",
+        "Vision model",
+        "camera",
+        "microphone"
+      ],
+      "timings": {
+        "milliseconds": {
+          "vision_queue_ms": {
+            "sample_count": 5,
+            "total_observations": 5,
+            "p50": 27,
+            "p95": 61,
+            "p99": 61,
+            "max": 61
+          },
+          "vision_inference_ms": {
+            "sample_count": 5,
+            "total_observations": 5,
+            "p50": 188,
+            "p95": 998,
+            "p99": 998,
+            "max": 998
+          },
+          "vision_result_age_ms": {
+            "sample_count": 5,
+            "total_observations": 5,
+            "p50": 211,
+            "p95": 1076,
+            "p99": 1076,
+            "max": 1076
+          }
+        },
+        "counts": {
+          "captured_frames": 75,
+          "vision_queue_overflow": 7,
+          "vision_queue_ms": 5,
+          "vision_inference_ms": 5,
+          "vision_result_age_ms": 5,
+          "vision_accepted": 4,
+          "depth_queue_overflow": 22,
+          "captured_audio_windows": 9,
+          "vision_expired_or_reordered_input": 53,
+          "vision_stale_or_reordered": 1,
+          "audio_queue_overflow": 6
+        }
+      }
+    }
+  ],
+  "tier_c": "NOT EVALUATED"
+}

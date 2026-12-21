@@ -74,3 +74,10 @@ See [the detector comparison](docs/DETECTOR_EVALUATION.md) and
 offline `look closer` command can suggest one object in a past image.
 It can be wrong even when both models agree. Live alerts continue to
 use the fast detectors. No snapshot weights download by default.
+
+## Performance and evaluation
+
+Review [what was measured](docs/PERFORMANCE.md) and the
+[offline evaluation guide](docs/EVALUATION.md). After model installation
+try `uv run --offline --locked floodlight eval --generated --report reports/local-eval.json`.
+This command measures software dispatch without physical audio.

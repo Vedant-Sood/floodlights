@@ -254,3 +254,16 @@ On the Linux desktop workspace the expanded Flite test matched 12 of 13
 for slt and 8 of 13 for awb. “Check snapshot” worked with both.
 “Look closer” and “analyze snapshot” were unrecognized for awb. Keyboard
 control remains available. No microphone or speaker was used.
+
+## M12 review
+
+Checked fresh result counts, provider and hash provenance, capture age,
+bounded playback, and separation between detected objects and dispatched
+hazards. The silent evaluation adapter is used only for evaluation.
+No live microphone is opened for missing WAV input. Supplied inputs stay
+local. Errors leave previous reports intact. A replay with incomplete
+capture failed during development. The revised check names the failure
+and allows bounded drain time. Generated CLI replay passed locally and on
+both Python 3.12 CI runners. The cloud host still reported stalls and
+stale outputs. See PERFORMANCE.md for misses and duplicate warnings.
+No signed or unsigned conversion was substituted into a live model slot.
