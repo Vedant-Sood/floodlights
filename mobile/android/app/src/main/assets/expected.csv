@@ -1,0 +1,12 @@
+camera,0,0,accept
+audio,0,0,accept
+camera,100,110,accept
+audio,100,300,accept
+camera,200,450,reject
+audio,250,500,reject
+camera,300,300,accept
+audio,300,500,accept
+camera,400,399,reject
+camera,400,410,accept
+audio,400,410,accept
+camera,450,460,accept

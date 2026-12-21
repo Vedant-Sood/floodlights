@@ -1,0 +1,14 @@
+# Generated synthetic timestamp samples. Each source is sorted by capture time.
+# source,capture_ms,now_ms
+camera,0,0
+camera,100,110
+camera,200,450
+camera,300,300
+camera,400,399
+camera,400,410
+camera,450,460
+audio,0,0
+audio,100,300
+audio,250,500
+audio,300,500
+audio,400,410
