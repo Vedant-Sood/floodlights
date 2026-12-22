@@ -10,7 +10,7 @@ guide dog. No unsupervised or road testing is authorized here.
 ## Evidence and state at handoff
 
 - **Implemented and exercised:** main `558cabcc1717ab56c2f2be41d47152a6b5b4dc4f4150081e506095843493ab2e`,
-  including the desktop M0–M13 implementation. The prior handoff reports 171
+  containing desktop work across M0–M13 with the gaps below. The prior handoff reports 171
   local tests; [main CI](https://github.com/Vedant-Sood/floodlights/actions/runs/50774697819)
   succeeded. Generated results and past device gaps are in `PERFORMANCE.md`
   and `CAPABILITIES.md`; those runs do not validate the current work.
